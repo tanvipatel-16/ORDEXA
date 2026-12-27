@@ -150,7 +150,13 @@ export default function App() {
           <button className="logout-btn" onClick={logout}>Log out</button>
         </div>
       </aside>
-      <main className="main">{pages[page]}</main>
+      <main className="main">
+        <header className="mobile-topbar">
+          <Logo />
+          <span className="avatar">{user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : initials}</span>
+        </header>
+        {pages[page]}
+      </main>
 
       <nav className="bottom-nav">
         {[['dashboard', 'Home', '⌂'], ['today', 'Today', '✓'], ['weekly', 'Weekly', '▦'], ['notes', 'Notes', '✎']].map(([key, label, icon]) => (

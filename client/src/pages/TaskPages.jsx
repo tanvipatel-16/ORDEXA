@@ -163,7 +163,7 @@ export function WeeklyPage({ data, refresh, toast }) {
     <>
       <div className="page-head">
         <div><h1>Weekly</h1><div className="page-sub">{fmtShort(days[0])} – {fmtShort(days[6])} {parse(days[6]).getFullYear()}</div></div>
-        <div style={{ display: 'flex', gap: 22, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div className="page-head-actions">
           <div className="legend">
             {['High', 'Medium', 'Low'].map((p) => <span key={p}><span className="priority-dot" style={{ background: PRIORITY_COLOR[p] }} />{p}</span>)}
           </div>

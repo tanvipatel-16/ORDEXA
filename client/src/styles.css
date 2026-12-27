@@ -555,3 +555,126 @@ a { color: inherit; }
 .btn-danger:hover { opacity: .92; }
 .btn-danger:disabled { opacity: .5; cursor: default; }
 .field-hint { color: var(--muted); font-weight: 500; }
+
+/* ---------- phone fixed system (<=900px shell, <=640px screens) ----------
+   One consistent mobile system: sticky top bar, 16px page padding,
+   20px-radius cards, 44px tap targets, bottom nav never covers content. */
+.mobile-topbar { display: none; }
+@media (max-width: 900px) {
+  .shell { flex-direction: column; }
+  .mobile-topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 40;
+    margin: -22px -16px 18px; padding: 12px 16px;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .mobile-topbar .avatar { width: 34px; height: 34px; font-size: 12px; }
+  .main { width: 100%; max-width: 640px; margin: 0 auto; }
+}
+@media (max-width: 640px) {
+  /* landing: sticky nav, hero sized to content (no floating gap) */
+  .landing-nav {
+    position: sticky; top: 0; z-index: 40;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .landing { min-height: 0; }
+  .landing-hero { flex: none; padding: 34px 20px 8px; }
+  .landing-char { margin-top: 26px; }
+  .landing-features { padding-top: 34px; }
+
+  /* page heads: title left, action right, same row every screen */
+  .page-head { flex-wrap: wrap; align-items: flex-start; }
+  .page-head > div:first-child { flex: 1 1 auto; min-width: 0; }
+  .page-head .btn-black { flex: none; min-height: 44px; }
+  .page-head .legend { flex: 1 1 100%; order: 3; margin-top: 2px; }
+  .page-head .cal-nav { flex: 1 1 100%; order: 3; justify-content: space-between; }
+  .page-head .cal-nav .icon-btn { width: 44px; height: 44px; font-size: 17px; }
+  .page-head .cal-nav .btn-black { margin-left: auto; }
+
+  /* dashboard header: greeting + character on one fixed line */
+  .dash-top { align-items: flex-start; }
+  .dash-top > div:first-child { flex: 1; min-width: 0; }
+  .dash-top h1 { font-size: 26px !important; line-height: 1.15; }
+  .dash-progress-note { flex-direction: column-reverse; align-items: center; gap: 4px; flex: none; text-align: center; }
+  .dash-progress-note span { font-size: 11.5px; font-weight: 700; color: var(--sage); white-space: nowrap; }
+  .dash-top .character-svg { width: 60px; height: 60px; }
+  .dash-count { display: block; margin-left: auto; align-self: center; background: var(--sage-pale); color: var(--sage); font-weight: 800; font-size: 12px; padding: 6px 10px; border-radius: 999px; white-space: nowrap; }
+  .dash-arrow { display: none; }
+  .dash-card > span:nth-child(2) { flex: 1; min-width: 0; }
+
+  /* task rows: title gets the room, actions stay put */
+  .task-row { align-items: center; }
+  .task-title { font-size: 15px; line-height: 1.35; }
+  .task-row .text-btn { min-height: 44px; display: inline-flex; align-items: center; }
+
+  /* weekly: snap columns, content height, peek of next day */
+  .week-grid {
+    grid-template-columns: repeat(7, minmax(148px, 44vw));
+    scroll-snap-type: x mandatory; scrollbar-width: none;
+  }
+  .week-grid::-webkit-scrollbar { display: none; }
+  .day-col { scroll-snap-align: start; min-height: 190px; align-self: start; }
+  .day-col .text-btn { min-height: 44px; }
+
+  /* notes toolbar: one scrolling row, never wraps */
+  .editor-toolbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .editor-toolbar::-webkit-scrollbar { display: none; }
+  .editor-toolbar button { flex: none; min-height: 40px; }
+
+  /* calendar: square cells, even grid */
+  .cal-cell { aspect-ratio: 1; min-height: 0; }
+  .cal-grid-wrap { gap: 14px; }
+
+  /* settings + forms: one column, full-width targets */
+  .kv-grid { grid-template-columns: 1fr; }
+  .data-btns .btn-soft, .data-btns .btn-danger-soft { flex: 1; min-height: 48px; }
+  .modal-actions .btn-soft, .modal-actions .btn-black, .modal-actions .btn-danger { min-height: 50px; }
+  .auth-tabs button, .appearance-row button { min-height: 44px; }
+  .char-option, .expr-item { min-height: 44px; }
+  .goal-actions .btn-soft { min-height: 44px; }
+  .goal-actions .text-btn { min-height: 44px; display: inline-flex; align-items: center; }
+
+  /* bottom nav: fixed height, clear active pill */
+  .bottom-nav { height: calc(66px + env(safe-area-inset-bottom)); align-items: stretch; }
+  .bottom-nav button { min-height: 0; justify-content: center; gap: 2px; }
+  .bottom-nav button.active { background: var(--sage-pale); color: var(--sage); }
+  .main { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+  .toast { bottom: calc(82px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 640px) {
+  .cal-cell, .cal-head-row span { min-width: 0; }
+  .cal-dots { flex-wrap: wrap; }
+  /* Weekly head wrapper becomes transparent so Add task sits
+     top-right like every other screen, legend on its own row. */
+  .page-head > div:last-child:not(.cal-nav) { display: contents; }
+  .page-head .legend { order: 3; }
+  .day-col { min-height: 168px; }
+}
+@media (max-width: 640px) {
+  .page-head > div:first-child { flex: 1 1 0; }
+  .page-head .btn-black { order: 2; margin-left: auto; }
+  .today-grid > *, .notes-grid > *, .cal-grid-wrap > *, .char-grid > *, .settings-grid > * { min-width: 0; }
+  .card, .note-item, .note-search { max-width: 100%; }
+  .note-item { overflow: hidden; }
+}
+@media (max-width: 640px) {
+  .page-head .legend { width: 100%; flex: none; }
+  .page-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 640px) {
+  .page-sub { white-space: normal; overflow: visible; }
+  .page-head:has(> .btn-black) > div:first-child { flex: 1 1 auto; max-width: calc(100% - 148px); }
+}
+@media (max-width: 640px) {
+  .page-head:has(.btn-black) > div:first-child { flex: 1 1 auto; max-width: calc(100% - 148px); min-width: 150px; }
+  .page-head .legend { justify-content: flex-start; }
+}
+@media (max-width: 640px) {
+  .page-head:has(.btn-black) > div:first-child { flex: 0 1 auto; }
+}
+.page-head-actions { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; }
+@media (max-width: 640px) { .page-head-actions { display: contents; } }
