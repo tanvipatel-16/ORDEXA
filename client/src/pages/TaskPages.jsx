@@ -1,0 +1,205 @@
+// Today / Weekly / Monthly pages + Add/Edit task modal.
+import React, { useState } from 'react';
+import { api } from '../api/client';
+import { Character, TaskRow, Modal, ProgressBar, PRIORITY_COLOR } from '../components/ui';
+import { today, addDays, weekDays, fmtLong, fmtShort, parse, expressionFor } from '../lib/dates';
+
+export function TaskModal({ task, defaultDate, onClose, refresh, toast }) {
+  const [form, setForm] = useState({
+    title: task?.title || '', category: task?.category || 'Personal',
+    priority: task?.priority || 'Low', dueDate: task?.dueDate || defaultDate || today(),
+    timeLabel: task?.timeLabel || 'Anytime',
+  });
+  const [busy, setBusy] = useState(false);
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  async function save(e) {
+    e.preventDefault(); setBusy(true);
+    try {
+      if (task) await api(`/tasks/${task.id}`, { method: 'PUT', body: form });
+      else await api('/tasks', { method: 'POST', body: form });
+      await refresh(); onClose(); toast(task ? 'Task updated.' : 'Task added.');
+    } catch (err) { toast(err.message); } finally { setBusy(false); }
+  }
+  return (
+    <Modal title={task ? 'Edit task' : 'Add task'} onClose={onClose}>
+      <form onSubmit={save}>
+        <div className="field"><label>Task</label>
+          <input value={form.title} onChange={(e) => set('title', e.target.value)} placeholder="What needs doing?" required autoFocus /></div>
+        <div className="form-row">
+          <div className="field"><label>Date</label>
+            <input type="date" value={form.dueDate} onChange={(e) => set('dueDate', e.target.value)} required /></div>
+          <div className="field"><label>Time</label>
+            <input value={form.timeLabel} onChange={(e) => set('timeLabel', e.target.value)} placeholder="Anytime" /></div>
+        </div>
+        <div className="field"><label>Category</label>
+          <select value={form.category} onChange={(e) => set('category', e.target.value)}>
+            {['Personal', 'Work', 'Health', 'Errands', 'Home', 'Study', 'Finance'].map((c) => <option key={c}>{c}</option>)}
+          </select></div>
+        <div className="field"><label>Priority</label>
+          <div className="priority-pick">
+            {['High', 'Medium', 'Low'].map((p) => (
+              <button type="button" key={p} className={form.priority === p ? 'active' : ''} onClick={() => set('priority', p)}>
+                <span className="priority-dot" style={{ background: PRIORITY_COLOR[p] }} />{p}
+              </button>
+            ))}
+          </div></div>
+        <div className="modal-actions">
+          <button type="button" className="btn-soft" onClick={onClose}>Cancel</button>
+          <button className="btn-black" disabled={busy}>{busy ? 'Saving…' : task ? 'Save changes' : 'Add task'}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+export function useTaskActions(refresh, toast) {
+  const [modal, setModal] = useState(null); // {task?, date?}
+  const toggle = async (task) => {
+    try { await api(`/tasks/${task.id}`, { method: 'PUT', body: { isDone: !task.isDone } }); await refresh(); }
+    catch (e) { toast(e.message); }
+  };
+  const remove = async (task) => {
+    try { await api(`/tasks/${task.id}`, { method: 'DELETE' }); await refresh(); toast('Task deleted.'); }
+    catch (e) { toast(e.message); }
+  };
+  const modalEl = modal ? (
+    <TaskModal task={modal.task} defaultDate={modal.date} onClose={() => setModal(null)} refresh={refresh} toast={toast} />
+  ) : null;
+  return { toggle, remove, openAdd: (date) => setModal({ date }), openEdit: (task) => setModal({ task }), modalEl };
+}
+
+export function TodayPage({ data, refresh, toast }) {
+  const { toggle, remove, openAdd, openEdit, modalEl } = useTaskActions(refresh, toast);
+  const t = today();
+  const todays = data.tasks.filter((x) => x.dueDate === t);
+  const pending = todays.filter((x) => !x.isDone);
+  const done = todays.filter((x) => x.isDone);
+  const pct = todays.length ? Math.round((done.length / todays.length) * 100) : 0;
+  const expr = data.user.characterReactions ? expressionFor(pct, todays.length) : 'Calm';
+  return (
+    <>
+      <div className="page-head">
+        <div><h1>Today</h1><div className="page-sub">{fmtLong(t)}</div></div>
+        <button className="btn-black" onClick={() => openAdd(t)}>Add task</button>
+      </div>
+      <div className="today-grid">
+        <div className="card">
+          <div className="section-label">Pending · {pending.length}</div>
+          {pending.length === 0 && <div className="empty">Nothing pending. Rest easy. 🌿</div>}
+          {pending.map((task) => <TaskRow key={task.id} task={task} onToggle={toggle} onEdit={openEdit} onDelete={remove} />)}
+          <div className="section-label" style={{ marginTop: 22 }}>Completed · {done.length}</div>
+          {done.length === 0 && <div className="empty">Tick your first task — that satisfying feeling is waiting.</div>}
+          {done.map((task) => <TaskRow key={task.id} task={task} onToggle={toggle} onEdit={openEdit} onDelete={remove} />)}
+        </div>
+        <div className="card progress-card">
+          <h3 className="card-title">Today's progress</h3>
+          <ProgressBar pct={pct} />
+          <div style={{ color: 'var(--muted)', fontSize: 13.5, marginTop: 9 }}>{done.length} of {todays.length} tasks done</div>
+          <Character name={data.user.character} expression={expr} size={150} />
+          <p className="progress-msg">
+            {todays.length === 0 ? 'A calm, empty day. Add one gentle task.'
+              : pct >= 100 ? 'All done for today ✓ Rest easy.'
+              : done.length ? `${done.length} down, ${pending.length} to go. You're on track.`
+              : 'One gentle step at a time.'}
+          </p>
+          {pending[0] && (
+            <div className="next-up">
+              <div className="section-label">Next up</div>
+              <b>{pending[0].title}</b>
+            </div>
+          )}
+        </div>
+      </div>
+      {modalEl}
+    </>
+  );
+}
+
+export function WeeklyPage({ data, refresh, toast }) {
+  const { openAdd, openEdit, modalEl } = useTaskActions(refresh, toast);
+  const days = weekDays(today());
+  const t = today();
+  return (
+    <>
+      <div className="page-head">
+        <div><h1>Weekly</h1><div className="page-sub">{fmtShort(days[0])} – {fmtShort(days[6])} {parse(days[6]).getFullYear()}</div></div>
+        <div style={{ display: 'flex', gap: 22, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div className="legend">
+            {['High', 'Medium', 'Low'].map((p) => <span key={p}><span className="priority-dot" style={{ background: PRIORITY_COLOR[p] }} />{p}</span>)}
+          </div>
+          <button className="btn-black" onClick={() => openAdd(t)}>Add task</button>
+        </div>
+      </div>
+      <div className="week-grid">
+        {days.map((d) => {
+          const list = data.tasks.filter((x) => x.dueDate === d);
+          return (
+            <div key={d} className={`day-col ${d === t ? 'today-col' : ''}`}>
+              <div className="dow">{parse(d).toLocaleDateString('en-IN', { weekday: 'short' })}</div>
+              <div className="dnum">{parse(d).getDate()}</div>
+              {list.map((task) => (
+                <button key={task.id} type="button" className={`chip ${task.isDone ? 'done' : ''}`} onClick={() => openEdit(task)}>
+                  {task.title}
+                  <span className="chip-meta">{task.timeLabel}<span className="priority-dot" style={{ background: PRIORITY_COLOR[task.priority] }} /></span>
+                </button>
+              ))}
+              <button type="button" className="text-btn muted-btn" onClick={() => openAdd(d)}>+ Add</button>
+            </div>
+          );
+        })}
+      </div>
+      {modalEl}
+    </>
+  );
+}
+
+export function MonthlyPage({ data, refresh, toast }) {
+  const { toggle, remove, openAdd, openEdit, modalEl } = useTaskActions(refresh, toast);
+  const now = new Date();
+  const [cursor, setCursor] = useState({ y: now.getFullYear(), m: now.getMonth() });
+  const first = new Date(cursor.y, cursor.m, 1);
+  const last = new Date(cursor.y, cursor.m + 1, 0);
+  const startStr = `${cursor.y}-${String(cursor.m + 1).padStart(2, '0')}-01`;
+  const weeks = [];
+  let ws = weekDays(startStr)[0];
+  while (parse(ws) <= last) { weeks.push(weekDays(ws)); ws = addDays(ws, 7); }
+  const monthTasks = data.tasks.filter((x) => { const d = parse(x.dueDate); return d.getFullYear() === cursor.y && d.getMonth() === cursor.m; });
+  const doneCount = monthTasks.filter((x) => x.isDone).length;
+  const move = (n) => setCursor((c) => { const d = new Date(c.y, c.m + n, 1); return { y: d.getFullYear(), m: d.getMonth() }; });
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>Monthly</h1>
+          <div className="page-sub">{first.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })} · {doneCount} of {monthTasks.length} tasks done</div>
+        </div>
+        <div className="cal-nav">
+          <button className="icon-btn" onClick={() => move(-1)} aria-label="Previous month">‹</button>
+          <button className="icon-btn" onClick={() => move(1)} aria-label="Next month">›</button>
+          <button className="btn-black" onClick={() => openAdd(today())}>Add task</button>
+        </div>
+      </div>
+      <div className="month-weeks">
+        {weeks.map((days, i) => {
+          const list = data.tasks.filter((x) => days.includes(x.dueDate));
+          const done = list.filter((x) => x.isDone).length;
+          const pct = list.length ? Math.round((done / list.length) * 100) : 0;
+          return (
+            <div className="month-week" key={days[0]}>
+              <div className="month-week-head">
+                <h3>Week {i + 1} <span style={{ color: 'var(--muted)', fontWeight: 500, fontSize: 14 }}>· {fmtShort(days[0])} – {fmtShort(days[6])}</span></h3>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                  <span style={{ color: 'var(--muted)', fontSize: 13.5 }}>{done} of {list.length} done</span>
+                  <ProgressBar pct={pct} />
+                </div>
+              </div>
+              {list.length === 0 && <div className="empty" style={{ padding: '12px 0' }}>A quiet week. Nothing planned.</div>}
+              {list.map((task) => <TaskRow key={task.id} task={task} onToggle={toggle} onEdit={openEdit} onDelete={remove} />)}
+            </div>
+          );
+        })}
+      </div>
+      {modalEl}
+    </>
+  );
+}

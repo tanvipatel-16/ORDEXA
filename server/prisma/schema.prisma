@@ -1,0 +1,88 @@
+// ORDEXA database tables. Every row belongs to one user (userId) —
+// that is the privacy rule: a user can only ever see their own data.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                  String   @id @default(cuid())
+  name                String
+  email               String   @unique
+  googleId            String?  @unique
+  passwordHash        String? // null for Google-only users until they set one in Settings
+  avatarUrl           String?
+  character           String   @default("Pebble")
+  appearance          String   @default("Warm") // Light | Warm | Dark
+  timezone            String   @default("India (GMT+5:30)")
+  language            String   @default("English (India)")
+  keepNotesPrivate    Boolean  @default(true)
+  characterReactions  Boolean  @default(true)
+  reminderDaily       Boolean  @default(true)
+  reminderWeekly      Boolean  @default(true)
+  reminderDeadline    Boolean  @default(false)
+  resetTokenHash      String?
+  resetTokenExpiresAt DateTime?
+  seeded              Boolean  @default(false)
+  createdAt           DateTime @default(now())
+  tasks               Task[]
+  goals               Goal[]
+  importantDates      ImportantDate[]
+  notes               Note[]
+}
+
+model Task {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  category    String    @default("Personal")
+  priority    String    @default("Low") // High | Medium | Low
+  dueDate     String // YYYY-MM-DD (local day, no timezone surprises)
+  timeLabel   String    @default("Anytime") // e.g. "10:30 AM"
+  isDone      Boolean   @default(false)
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId, dueDate])
+}
+
+model Goal {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  category  String   @default("Personal growth")
+  dueLabel  String   @default("") // e.g. "Due 30 Nov"
+  current   Int      @default(0)
+  target    Int      @default(10)
+  unit      String   @default("steps") // e.g. "books"
+  color     String   @default("#8B7BB8")
+  createdAt DateTime @default(now())
+}
+
+model ImportantDate {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  dateLabel String // e.g. "3 Mar"
+  quarter   Int // 1..4
+  priority  String   @default("Low")
+  createdAt DateTime @default(now())
+}
+
+model Note {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String   @default("Untitled note")
+  body      String   @default("") // HTML from the editor toolbar
+  pinned    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
