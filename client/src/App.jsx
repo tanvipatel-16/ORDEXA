@@ -79,10 +79,12 @@ export default function App() {
           <button className="btn-black" style={{ padding: '16px 44px', fontSize: 16 }} onClick={() => setAuthView('signup')}>Get Started</button>
           <div className="landing-char"><Character name="Pebble" expression="Welcoming" size={190} /></div>
         </main>
+        <LandingFeatures onStart={() => setAuthView('signup')} />
         <footer className="landing-foot">
           ORDEXA is a personal organisation tool. It does not diagnose or treat any medical condition.<br />
           Your notes and lists are private to your account.<br />
-          <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms and Conditions</a>
+          <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms and Conditions</a> ·{' '}
+          <a href="https://github.com/tanvipatel-16/ORDEXA" target="_blank" rel="noreferrer">GitHub</a>
         </footer>
         {authView && (
           <AuthCard view={authView} setView={setAuthView} toast={toast}
@@ -156,6 +158,96 @@ export default function App() {
   );
 }
 
+// Public feature preview below the hero — CSS/SVG mock cards in the
+// existing design, so visitors can see what the app does before signing up.
+function LandingFeatures({ onStart }) {
+  const plans = [
+    ['Today', 'Plan the day, tick things off.'],
+    ['Weekly', 'Monday to Sunday, at a glance.'],
+    ['Monthly', 'The month, week by week.'],
+    ['Yearly', 'Goals and big dates in view.'],
+  ];
+  return (
+    <section className="landing-features" aria-label="What ORDEXA does">
+      <div className="eyebrow">Inside ORDEXA</div>
+      <h2>One calm place for the whole year.</h2>
+
+      <div className="feature-grid">
+        <article className="feature-card feature-wide">
+          <div className="feature-copy">
+            <h3>Today, Weekly, Monthly, Yearly</h3>
+            <p>Four gentle views of the same lists — from this morning to the whole year.</p>
+            <div className="plan-chips">
+              {plans.map(([name, sub]) => (
+                <span key={name} className="plan-chip"><b>{name}</b>{sub}</span>
+              ))}
+            </div>
+          </div>
+          <div className="mock-card" aria-hidden="true">
+            <div className="mock-head"><span>Today</span><span className="mock-count">2 of 4 done</span></div>
+            <div className="mock-row done"><span className="mock-tick">✓</span><span>Morning walk</span></div>
+            <div className="mock-row done"><span className="mock-tick">✓</span><span>Send the invoice</span></div>
+            <div className="mock-row"><span className="mock-tick empty" /><span>Reply to the design brief</span></div>
+            <div className="mock-row"><span className="mock-tick empty" /><span>Pick up groceries</span></div>
+            <div className="mock-progress"><span style={{ width: '50%' }} /></div>
+          </div>
+        </article>
+
+        <article className="feature-card">
+          <div className="feature-copy">
+            <h3>Notes</h3>
+            <p>Lists, ideas and packing notes — searchable, pinned, private.</p>
+          </div>
+          <div className="mock-card mock-note" aria-hidden="true">
+            <b>Trip packing list</b>
+            <span>✓ Charger and cable</span>
+            <span>✓ Notebook</span>
+            <span className="mock-faint">○ Water bottle</span>
+          </div>
+        </article>
+
+        <article className="feature-card">
+          <div className="feature-copy">
+            <h3>Calendar</h3>
+            <p>Days that matter, marked with a dot. Tap a day to see its list.</p>
+          </div>
+          <div className="mock-card mock-cal" aria-hidden="true">
+            {Array.from({ length: 14 }, (_, i) => (
+              <span key={i} className={`mock-day ${i === 9 ? 'selected' : ''}`}>
+                {i + 1}{(i === 3 || i === 9 || i === 12) && <i />}
+              </span>
+            ))}
+          </div>
+        </article>
+
+        <article className="feature-card">
+          <div className="feature-copy">
+            <h3>A companion, not a streak</h3>
+            <p>Pebble and friends react to your progress — encouragement, never guilt.</p>
+          </div>
+          <div className="mock-chars" aria-hidden="true">
+            <Character name="Pebble" expression="Welcoming" size={76} />
+            <Character name="Sunny" expression="Celebrating" size={76} />
+            <Character name="Cloud" expression="Calm" size={76} />
+          </div>
+        </article>
+
+        <article className="feature-card">
+          <div className="feature-copy">
+            <h3>The satisfying tick</h3>
+            <p>Every task ends with a small, calm moment of done.</p>
+          </div>
+          <div className="mock-card" aria-hidden="true">
+            <div className="mock-row done big"><span className="mock-tick">✓</span><span>One gentle step at a time</span></div>
+          </div>
+        </article>
+      </div>
+
+      <button className="btn-black" style={{ padding: '16px 44px', fontSize: 16 }} onClick={onStart}>Get Started</button>
+    </section>
+  );
+}
+
 function Dashboard({ data, go }) {
   const t = today();
   const todays = data.tasks.filter((x) => x.dueDate === t);
@@ -211,6 +303,12 @@ function AuthCard({ view, setView, toast, onLoggedIn }) {
   const [busy, setBusy] = useState(false);
   const close = () => setView(null);
 
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') setView(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [setView]);
+
   async function login(e) {
     e.preventDefault(); setBusy(true); setError('');
     try {
@@ -235,7 +333,8 @@ function AuthCard({ view, setView, toast, onLoggedIn }) {
 
   return (
     <div className="auth-backdrop" onClick={close}>
-      <div className="auth-card" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="ORDEXA account">
+      <div className="auth-card" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="ORDEXA account">
+        <button type="button" className="auth-close" onClick={close} aria-label="Close">✕</button>
         <div className="auth-tabs">
           <button type="button" className={view === 'signup' ? 'active' : ''} onClick={() => { setView('signup'); setError(''); setOk(''); }}>Sign up</button>
           <button type="button" className={view !== 'signup' ? 'active' : ''} onClick={() => { setView('login'); setError(''); setOk(''); }}>Log in</button>

@@ -1,11 +1,12 @@
 // Public Privacy Policy and Terms pages — reachable without login
 // (Google OAuth branding links straight to /privacy and /terms).
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Logo } from '../components/ui';
 
 const ISSUES_URL = 'https://github.com/tanvipatel-16/ORDEXA/issues';
 
 function LegalShell({ title, intro, children }) {
+  useEffect(() => { document.title = `${title} — ORDEXA`; }, [title]);
   return (
     <div className="landing legal-page">
       <header className="landing-nav">
