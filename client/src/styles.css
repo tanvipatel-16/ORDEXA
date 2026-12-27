@@ -60,6 +60,21 @@ a { color: inherit; }
 .landing-char { margin-top: 44px; animation: bob 3.2s ease-in-out infinite; }
 @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
 .landing-foot { text-align: center; color: var(--muted); font-size: 12.5px; padding: 18px; line-height: 1.6; }
+.landing-foot a { font-weight: 600; }
+
+/* ---------- public legal pages (/privacy, /terms) ---------- */
+.legal-main { flex: 1; width: 100%; max-width: 760px; margin: 0 auto; padding: 26px 20px 50px; }
+.legal-main h1 { font-size: clamp(32px, 5vw, 44px); font-weight: 800; margin: 12px 0 8px; }
+.legal-updated { color: var(--muted); font-size: 13.5px; margin: 0 0 24px; }
+.legal-card { padding: 30px 34px; }
+.legal-intro { color: var(--muted); font-size: 15.5px; line-height: 1.65; margin: 0 0 8px; }
+.legal-section { border-top: 1px solid var(--line); padding: 20px 0 4px; margin-top: 20px; }
+.legal-section h2 { font-size: 18px; font-weight: 800; margin-bottom: 9px; }
+.legal-section p { color: var(--muted); font-size: 15px; line-height: 1.7; margin: 0 0 12px; }
+.legal-section a { color: var(--sage); font-weight: 700; word-break: break-all; }
+.legal-cross { text-align: center; color: var(--muted); font-size: 13.5px; margin: 22px 0 0; }
+.legal-cross a { font-weight: 600; }
+@media (max-width: 480px) { .legal-card { padding: 24px 20px; } }
 
 /* ---------- auth card ---------- */
 .auth-backdrop { position: fixed; inset: 0; background: rgba(70, 66, 58, .45); display: grid; place-items: center; padding: 18px; z-index: 60; overflow-y: auto; }

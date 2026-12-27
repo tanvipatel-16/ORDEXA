@@ -6,6 +6,7 @@ import { today, weekDays, greeting, fmtLong, parse, expressionFor } from './lib/
 import { TodayPage, WeeklyPage, MonthlyPage } from './pages/TaskPages';
 import { YearlyPage, NotesPage } from './pages/YearlyNotes';
 import { CalendarPage, CharactersPage, SettingsPage } from './pages/CalendarCharactersSettings';
+import { PrivacyPage, TermsPage } from './pages/Legal';
 
 const NAV = [
   ['dashboard', 'Dashboard', '⌂'], ['today', 'Today', '✓'], ['weekly', 'Weekly', '▦'],
@@ -55,6 +56,10 @@ export default function App() {
   const logout = () => { setToken(null); setData(null); setPage('dashboard'); document.documentElement.dataset.theme = 'Warm'; };
   const go = (p) => { setPage(p); setMoreOpen(false); window.scrollTo({ top: 0 }); };
 
+  // Public pages — no login needed (Google OAuth branding links here).
+  if (window.location.pathname === '/privacy') return <PrivacyPage />;
+  if (window.location.pathname === '/terms') return <TermsPage />;
+
   if (loading) return <div className="loading">Opening ORDEXA…</div>;
 
   if (!data) {
@@ -76,7 +81,8 @@ export default function App() {
         </main>
         <footer className="landing-foot">
           ORDEXA is a personal organisation tool. It does not diagnose or treat any medical condition.<br />
-          Your notes and lists are private to your account.
+          Your notes and lists are private to your account.<br />
+          <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms and Conditions</a>
         </footer>
         {authView && (
           <AuthCard view={authView} setView={setAuthView} toast={toast}
@@ -298,7 +304,7 @@ function AuthCard({ view, setView, toast, onLoggedIn }) {
           </>
         )}
 
-        <p className="auth-terms">By continuing, you agree to our <a href="#terms" onClick={(e) => e.preventDefault()}>Terms and Conditions</a> and <a href="#privacy" onClick={(e) => e.preventDefault()}>Privacy Policy</a>.</p>
+        <p className="auth-terms">By continuing, you agree to our <a href="/terms">Terms and Conditions</a> and <a href="/privacy">Privacy Policy</a>.</p>
       </div>
     </div>
   );
