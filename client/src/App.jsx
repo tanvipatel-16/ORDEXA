@@ -248,9 +248,6 @@ function AuthCard({ view, setView, toast, onLoggedIn }) {
             <h2>Create your account</h2>
             <p className="auth-sub">Start organising in under a minute.</p>
             <GoogleButton />
-            <p className="auth-sub" style={{ textAlign: 'center', margin: '18px 0 0' }}>
-              One tap, no password to remember.<br />Google shares your name and verified email; we never see your Google password.
-            </p>
             <p className="auth-switch">Already have an account? <button type="button" onClick={() => setView('login')}>Log in</button></p>
           </>
         )}

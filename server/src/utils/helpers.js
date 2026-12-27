@@ -68,11 +68,15 @@ async function seedWelcome(userId) {
 }
 
 // Password-reset email via Brevo HTTP API (Render free blocks SMTP).
-// If not configured, silently skip — the API response stays generic.
+// If not configured, skip — the API response stays generic, but log why
+// (status/error code only; never the key, link, or recipient).
 async function sendResetEmail(email, link) {
   const key = process.env.BREVO_API_KEY;
   const from = process.env.MAIL_FROM || '';
-  if (!key || !from) return false;
+  if (!key || !from) {
+    console.warn(`[email] reset email not sent: ${!key ? 'BREVO_API_KEY' : 'MAIL_FROM'} is not set`);
+    return false;
+  }
   const m = from.match(/^(.*?)\s*<(.+)>$/);
   const sender = m ? { name: m[1] || 'ORDEXA', email: m[2] } : { name: 'ORDEXA', email: from };
   try {
@@ -86,8 +90,14 @@ async function sendResetEmail(email, link) {
         textContent: `Hi,\n\nUse this link to set a new ORDEXA password (valid 1 hour):\n${link}\n\nIf you did not ask for this, ignore this email.\n\n— ORDEXA`,
       }),
     });
+    if (!res.ok) {
+      let code = '';
+      try { code = (await res.json()).code || ''; } catch { /* non-JSON error body */ }
+      console.error(`[email] Brevo reset email failed: status ${res.status}${code ? ` code ${code}` : ''}`);
+    }
     return res.ok;
-  } catch {
+  } catch (err) {
+    console.error(`[email] Brevo reset email failed: ${err.name || 'network error'}`);
     return false;
   }
 }

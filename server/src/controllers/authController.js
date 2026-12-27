@@ -99,7 +99,7 @@ exports.forgot = async (req, res) => {
       });
       await sendResetEmail(user.email, `${baseUrl(req)}/?reset=${raw}`);
     }
-  } catch { /* stay generic */ }
+  } catch (err) { console.error(`[auth] forgot-password failed: ${err.name || 'error'}`); /* stay generic */ }
   res.json(generic);
 };
 
