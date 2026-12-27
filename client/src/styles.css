@@ -399,6 +399,153 @@ a { color: inherit; }
   .dash-count { display: none; }
   .kv-grid { grid-template-columns: 1fr; }
 }
+/* ---------- phone polish (<=640px, desktop untouched) ---------- */
+@media (max-width: 640px) {
+  html, body { overflow-x: hidden; }
+  svg, img { max-width: 100%; }
+
+  /* landing */
+  .landing-nav { padding: 14px 16px; gap: 10px; }
+  .landing-nav .logo-text { font-size: 13.5px; letter-spacing: .1em; }
+  .landing-nav-btns { gap: 6px; flex: none; }
+  .landing-nav-btns .btn-soft, .landing-nav-btns .btn-black { padding: 10px 16px; font-size: 13.5px; }
+  .landing-hero { padding: 26px 20px 40px; }
+  .eyebrow { font-size: 11px; letter-spacing: .18em; }
+  .landing-hero h1 { font-size: 33px; line-height: 1.14; margin: 14px 0 12px; }
+  .landing-hero p { font-size: 15.5px; margin-bottom: 24px; }
+  .landing-hero .btn-black { padding: 14px 34px; }
+  .landing-char { margin-top: 30px; }
+  .landing-char .character-svg { width: 148px; height: 148px; }
+  .landing-features { padding: 14px 16px 52px; }
+  .landing-features h2 { font-size: 27px; margin: 12px 0 24px; }
+  .feature-grid { gap: 14px; margin-bottom: 30px; }
+  .feature-card { padding: 22px 18px; border-radius: 22px; gap: 18px; }
+  .feature-copy h3 { font-size: 19px; }
+  .feature-copy p { font-size: 14.5px; }
+  .plan-chips { gap: 8px; margin-top: 16px; }
+  .plan-chip { padding: 11px 13px; }
+  .mock-card { padding: 16px; border-radius: 17px; }
+  .mock-row { font-size: 14px; padding: 10px 2px; gap: 10px; }
+  .mock-row.big { font-size: 15px; padding: 13px 2px; }
+  .mock-cal { gap: 5px; }
+  .mock-day { min-height: 38px; border-radius: 9px; font-size: 12px; }
+  .mock-chars { gap: 8px; }
+  .mock-chars .character-svg { width: 64px; height: 64px; }
+  .landing-foot { padding: 16px 20px 26px; font-size: 12.5px; }
+  .legal-main { padding: 20px 16px 44px; }
+  .legal-main h1 { font-size: 30px; }
+
+  /* auth + modals: fit screen, scroll inside */
+  .auth-backdrop, .modal-backdrop { padding: 12px; place-items: start center; }
+  .auth-card, .modal-card { margin: auto 0; max-height: calc(100dvh - 24px); overflow-y: auto; border-radius: 22px; }
+  .auth-card { padding: 22px 18px; }
+  .modal-card { padding: 22px 18px; }
+  .auth-card h2 { font-size: 23px; }
+  .auth-sub { margin-bottom: 18px; }
+  .auth-tabs { margin-bottom: 18px; }
+  .field input, .field select, .field textarea, .note-search { font-size: 16px; } /* stops iOS zoom */
+  .google-btn { padding: 14px; font-size: 14.5px; }
+  .priority-pick button { padding: 11px 6px; font-size: 13px; }
+  .modal-actions .btn-soft, .modal-actions .btn-danger-soft { padding: 12px 16px; }
+
+  /* app shell */
+  .main { padding: 22px 16px 104px; }
+  .page-head { margin-bottom: 20px; gap: 12px; }
+  .page-head h1 { font-size: 27px; }
+  .page-sub { font-size: 14px; margin-top: 5px; }
+  .page-head .btn-black { padding: 12px 22px; font-size: 14px; }
+  .card { padding: 19px 17px; border-radius: 20px; }
+  .section-label { margin-bottom: 10px; }
+  .legend { gap: 12px; font-size: 12.5px; }
+  .empty { padding: 24px 10px; }
+
+  /* dashboard */
+  .dash-top { gap: 10px; }
+  .dash-top .character-svg { width: 56px; height: 56px; }
+  .dash-progress-note { font-size: 12.5px; gap: 8px; text-align: right; }
+  .dash-cards { gap: 11px; margin-top: 22px; }
+  .dash-card { padding: 17px 16px; gap: 13px; border-radius: 20px; }
+  .tile { width: 44px; height: 44px; border-radius: 13px; font-size: 19px; }
+  .dash-card h3 { font-size: 17.5px; }
+  .dash-card p { font-size: 13.5px; margin-top: 3px; }
+  .dash-arrow { font-size: 17px; }
+
+  /* today / tasks */
+  .task-row { gap: 10px; padding: 13px 2px; }
+  .task-title { font-size: 15px; overflow-wrap: anywhere; }
+  .task-meta { font-size: 12.5px; }
+  .task-row .text-btn { padding: 8px 3px; font-size: 12.5px; }
+  .tick { width: 28px; height: 28px; }
+  .progress-card .character-svg { width: 118px; height: 118px; margin-top: 14px; }
+
+  /* weekly / monthly */
+  .week-grid { max-width: 100%; gap: 10px; margin: 0 -16px; padding: 2px 16px 12px; }
+  .day-col { min-height: 260px; padding: 14px 11px; border-radius: 17px; }
+  .day-col .dnum { font-size: 19px; margin-bottom: 11px; }
+  .month-week { padding: 18px 16px; border-radius: 20px; }
+  .month-week-head h3 { font-size: 15.5px; }
+  .month-week .progress-track { width: 120px; }
+
+  /* yearly */
+  .goal-grid { gap: 13px; margin-bottom: 24px; }
+  .goal-card h3 { font-size: 17px; }
+  .goal-meta { margin-bottom: 18px; }
+  .quarter-grid { gap: 13px; }
+
+  /* notes */
+  .notes-grid { gap: 14px; }
+  .note-item { padding: 13px 14px; }
+  .note-title-input { font-size: 24px; }
+  .note-body { font-size: 15.5px; min-height: 220px; }
+  .editor-toolbar { gap: 3px; padding-bottom: 11px; margin-bottom: 14px; }
+  .editor-toolbar button { padding: 8px 9px; font-size: 13.5px; }
+
+  /* calendar */
+  .cal-head-row, .cal-grid { gap: 5px; }
+  .cal-head-row span { font-size: 11.5px; padding: 4px 0; }
+  .cal-cell { min-height: 50px; padding: 8px; border-radius: 11px; font-size: 13px; }
+  .cal-nav .icon-btn { width: 36px; height: 36px; }
+  .cal-task { gap: 10px; padding: 11px 0; }
+  .cal-task b { font-size: 14.5px; overflow-wrap: anywhere; }
+
+  /* characters */
+  .char-hero { padding: 28px 20px; }
+  .char-hero .character-svg { width: 168px; height: 168px; }
+  .char-hero h3 { font-size: 21px; }
+  .char-pick { gap: 10px; }
+  .char-option { padding: 15px 6px 11px; border-radius: 17px; font-size: 13.5px; }
+  .char-option .character-svg { width: 62px; height: 62px; }
+  .expr-row { gap: 10px; }
+  .expr-item { padding: 12px 4px 9px; font-size: 11.5px; border-radius: 15px; }
+  .expr-item .character-svg { width: 48px; height: 48px; }
+
+  /* settings */
+  .profile-row { gap: 13px; }
+  .profile-row .avatar { width: 50px; height: 50px; font-size: 16px; }
+  .profile-row h3 { font-size: 18px; }
+  .profile-row p { font-size: 13px; overflow-wrap: anywhere; }
+  .kv-grid { gap: 13px; margin-top: 20px; }
+  .setting-row { padding: 13px 0; gap: 13px; }
+  .setting-row b { font-size: 14.5px; }
+  .appearance-row button { padding: 10px 6px; font-size: 13.5px; }
+  .data-btns .btn-soft, .data-btns .btn-danger-soft { padding: 12px 18px; font-size: 13.5px; }
+
+  /* bottom nav / sheet / toast */
+  .bottom-nav { padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); }
+  .bottom-nav button { font-size: 11px; padding: 7px 1px; min-height: 50px; }
+  .bottom-nav .bn-icon { font-size: 18px; }
+  .more-card { padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); max-height: 82dvh; overflow-y: auto; }
+  .more-card .nav-item { font-size: 15.5px; padding: 13px 14px; }
+  .toast { bottom: 92px; width: max-content; max-width: 90vw; }
+}
+@media (max-width: 400px) {
+  .landing-hero h1 { font-size: 30px; }
+  .landing-nav-btns .btn-soft, .landing-nav-btns .btn-black { padding: 9px 13px; font-size: 13px; }
+  .landing-char .character-svg { width: 132px; height: 132px; }
+  .page-head h1 { font-size: 25px; }
+  .char-option .character-svg { width: 56px; height: 56px; }
+  .mock-chars .character-svg { width: 58px; height: 58px; }
+}
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
