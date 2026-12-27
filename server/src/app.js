@@ -14,6 +14,7 @@ app.use(express.json({ limit: '1mb' }));
 
 app.get('/api/health', (req, res) => res.json({ ok: true, app: 'ORDEXA' }));
 app.use('/api', api);
+app.use('/api', (req, res) => res.status(404).json({ message: 'Not found.' }));
 
 const dist = path.join(__dirname, '..', '..', 'client', 'dist');
 app.use(express.static(dist));

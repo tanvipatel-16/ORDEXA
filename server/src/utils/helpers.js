@@ -1,5 +1,4 @@
-// Small shared helpers: tokens, dates, welcome seed data, email.
-const crypto = require('crypto');
+// Small shared helpers: tokens, dates, welcome seed data.
 const jwt = require('jsonwebtoken');
 const prisma = require('../config/db');
 
@@ -67,41 +66,4 @@ async function seedWelcome(userId) {
   await prisma.user.update({ where: { id: userId }, data: { seeded: true } });
 }
 
-// Password-reset email via Brevo HTTP API (Render free blocks SMTP).
-// If not configured, skip — the API response stays generic, but log why
-// (status/error code only; never the key, link, or recipient).
-async function sendResetEmail(email, link) {
-  const key = process.env.BREVO_API_KEY;
-  const from = process.env.MAIL_FROM || '';
-  if (!key || !from) {
-    console.warn(`[email] reset email not sent: ${!key ? 'BREVO_API_KEY' : 'MAIL_FROM'} is not set`);
-    return false;
-  }
-  const m = from.match(/^(.*?)\s*<(.+)>$/);
-  const sender = m ? { name: m[1] || 'ORDEXA', email: m[2] } : { name: 'ORDEXA', email: from };
-  try {
-    const res = await fetch('https://api.brevo.com/v3/smtp/email', {
-      method: 'POST',
-      headers: { 'api-key': key, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        sender,
-        to: [{ email }],
-        subject: 'Reset your ORDEXA password',
-        textContent: `Hi,\n\nUse this link to set a new ORDEXA password (valid 1 hour):\n${link}\n\nIf you did not ask for this, ignore this email.\n\n— ORDEXA`,
-      }),
-    });
-    if (!res.ok) {
-      let code = '';
-      try { code = (await res.json()).code || ''; } catch { /* non-JSON error body */ }
-      console.error(`[email] Brevo reset email failed: status ${res.status}${code ? ` code ${code}` : ''}`);
-    }
-    return res.ok;
-  } catch (err) {
-    console.error(`[email] Brevo reset email failed: ${err.name || 'network error'}`);
-    return false;
-  }
-}
-
-const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
-
-module.exports = { signToken, verifyToken, publicUser, todayStr, seedWelcome, sendResetEmail, sha256 };
+module.exports = { signToken, verifyToken, publicUser, todayStr, seedWelcome };

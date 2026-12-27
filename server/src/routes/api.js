@@ -13,8 +13,6 @@ router.post('/auth/signup', auth.signupClosed);
 router.post('/auth/login', loginLimiter, auth.login);
 router.get('/auth/google', auth.googleStart);
 router.get('/auth/google/callback', auth.googleCallback);
-router.post('/auth/forgot', loginLimiter, auth.forgot);
-router.post('/auth/reset', loginLimiter, auth.reset);
 
 // Protected
 router.get('/bootstrap', requireAuth, data.bootstrap);

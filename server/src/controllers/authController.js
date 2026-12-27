@@ -1,11 +1,9 @@
 // Authentication — same system as CookedGPT final:
 //  * Sign up ONLY with Google (manual signup closed, 403)
 //  * Login with Google OR email+password (password set in Settings)
-//  * Forgot password with hashed, expiring reset token
-const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const prisma = require('../config/db');
-const { signToken, verifyToken, publicUser, seedWelcome, sendResetEmail, sha256 } = require('../utils/helpers');
+const { signToken, verifyToken, publicUser, seedWelcome } = require('../utils/helpers');
 
 const baseUrl = (req) => (process.env.APP_BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
 const googleConfigured = () => Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
@@ -83,41 +81,6 @@ exports.login = async (req, res) => {
   const ok = await bcrypt.compare(String(password), user.passwordHash);
   if (!ok) return generic();
   res.json({ token: signToken(user), user: publicUser(user) });
-};
-
-// POST /api/auth/forgot — always the same generic answer.
-exports.forgot = async (req, res) => {
-  const email = String((req.body || {}).email || '').trim().toLowerCase();
-  const generic = { message: 'If that email has an ORDEXA account with a password, a reset link is on its way.' };
-  try {
-    const user = email ? await prisma.user.findUnique({ where: { email } }) : null;
-    if (user && user.passwordHash) {
-      const raw = crypto.randomBytes(32).toString('hex');
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { resetTokenHash: sha256(raw), resetTokenExpiresAt: new Date(Date.now() + 60 * 60 * 1000) },
-      });
-      await sendResetEmail(user.email, `${baseUrl(req)}/?reset=${raw}`);
-    }
-  } catch (err) { console.error(`[auth] forgot-password failed: ${err.name || 'error'}`); /* stay generic */ }
-  res.json(generic);
-};
-
-// POST /api/auth/reset — set a new password from the emailed link.
-exports.reset = async (req, res) => {
-  const { token, password } = req.body || {};
-  if (!token || !password || String(password).length < 8) {
-    return res.status(400).json({ message: 'Password must be at least 8 characters.' });
-  }
-  const user = await prisma.user.findFirst({ where: { resetTokenHash: sha256(String(token)) } });
-  if (!user || !user.resetTokenExpiresAt || user.resetTokenExpiresAt < new Date()) {
-    return res.status(400).json({ message: 'That reset link expired. Please request a new one.' });
-  }
-  await prisma.user.update({
-    where: { id: user.id },
-    data: { passwordHash: await bcrypt.hash(String(password), 10), resetTokenHash: null, resetTokenExpiresAt: null },
-  });
-  res.json({ message: 'Password updated. You can log in now.' });
 };
 
 function page(title, body) {

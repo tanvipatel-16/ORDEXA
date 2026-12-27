@@ -18,7 +18,7 @@ export default function App() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(Boolean(getToken()));
   const [page, setPage] = useState('dashboard');
-  const [authView, setAuthView] = useState(null); // 'signup' | 'login' | 'forgot' | 'reset'
+  const [authView, setAuthView] = useState(null); // 'signup' | 'login'
   const [toastMsg, setToastMsg] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
 
@@ -49,7 +49,6 @@ export default function App() {
       toast('Google login did not finish. Please try again.');
       window.history.replaceState({}, '', '/');
     }
-    if (params.get('reset')) setAuthView('reset');
     refresh();
   }, [refresh, toast]);
 
@@ -293,13 +292,12 @@ function Dashboard({ data, go }) {
 }
 
 // Auth card — same system as CookedGPT:
-// Sign up = Continue with Google only. Login = Google + email/password + Forgot.
+// Sign up = Continue with Google only. Login = Google + email/password.
 function AuthCard({ view, setView, toast, onLoggedIn }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
   const [error, setError] = useState('');
-  const [ok, setOk] = useState('');
   const [busy, setBusy] = useState(false);
   const close = () => setView(null);
 
@@ -316,31 +314,16 @@ function AuthCard({ view, setView, toast, onLoggedIn }) {
       setToken(r.token); await onLoggedIn();
     } catch (err) { setError(err.message); } finally { setBusy(false); }
   }
-  async function forgot(e) {
-    e.preventDefault(); setBusy(true); setError('');
-    try { const r = await api('/auth/forgot', { method: 'POST', body: { email } }); setOk(r.message); }
-    catch (err) { setError(err.message); } finally { setBusy(false); }
-  }
-  async function reset(e) {
-    e.preventDefault(); setBusy(true); setError('');
-    const token = new URLSearchParams(window.location.search).get('reset');
-    try {
-      const r = await api('/auth/reset', { method: 'POST', body: { token, password } });
-      window.history.replaceState({}, '', '/');
-      setOk(r.message); setView('login');
-    } catch (err) { setError(err.message); } finally { setBusy(false); }
-  }
 
   return (
     <div className="auth-backdrop" onClick={close}>
       <div className="auth-card" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="ORDEXA account">
         <button type="button" className="auth-close" onClick={close} aria-label="Close">✕</button>
         <div className="auth-tabs">
-          <button type="button" className={view === 'signup' ? 'active' : ''} onClick={() => { setView('signup'); setError(''); setOk(''); }}>Sign up</button>
-          <button type="button" className={view !== 'signup' ? 'active' : ''} onClick={() => { setView('login'); setError(''); setOk(''); }}>Log in</button>
+          <button type="button" className={view === 'signup' ? 'active' : ''} onClick={() => { setView('signup'); setError(''); }}>Sign up</button>
+          <button type="button" className={view !== 'signup' ? 'active' : ''} onClick={() => { setView('login'); setError(''); }}>Log in</button>
         </div>
         {error && <div className="form-error">{error}</div>}
-        {ok && <div className="form-ok">{ok}</div>}
 
         {view === 'signup' && (
           <>
@@ -365,38 +348,9 @@ function AuthCard({ view, setView, toast, onLoggedIn }) {
                   <input type={show ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Your ORDEXA password" required autoComplete="current-password" />
                   <button type="button" onClick={() => setShow(!show)}>{show ? 'Hide' : 'Show'}</button>
                 </div></div>
-              <button type="button" className="forgot-link" onClick={() => { setView('forgot'); setError(''); setOk(''); }}>Forgot password?</button>
               <button className="btn-black" disabled={busy}>{busy ? 'Logging in…' : 'Log in'}</button>
             </form>
             <p className="auth-switch">New to ORDEXA? <button type="button" onClick={() => setView('signup')}>Sign up</button></p>
-          </>
-        )}
-
-        {view === 'forgot' && (
-          <>
-            <h2>Forgot password?</h2>
-            <p className="auth-sub">Enter your email and we will send a reset link if your account has a password.</p>
-            <form onSubmit={forgot}>
-              <div className="field"><label>Email address</label>
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" required /></div>
-              <button className="btn-black" disabled={busy}>{busy ? 'Sending…' : 'Send reset link'}</button>
-            </form>
-            <p className="auth-switch"><button type="button" onClick={() => setView('login')}>Back to log in</button></p>
-          </>
-        )}
-
-        {view === 'reset' && (
-          <>
-            <h2>Set a new password</h2>
-            <p className="auth-sub">Choose a password of at least 8 characters.</p>
-            <form onSubmit={reset}>
-              <div className="field"><label>New password</label>
-                <div className="pass-wrap">
-                  <input type={show ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" required />
-                  <button type="button" onClick={() => setShow(!show)}>{show ? 'Hide' : 'Show'}</button>
-                </div></div>
-              <button className="btn-black" disabled={busy}>{busy ? 'Saving…' : 'Save new password'}</button>
-            </form>
           </>
         )}
 

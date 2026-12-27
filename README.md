@@ -23,7 +23,6 @@ ORDEXA is a personal organisation tool. It does not diagnose or treat any medica
 
 - **Sign up only with Continue with Google** — manual signup is closed on the backend too (403), so fake-email accounts are impossible.
 - **Login** with Google, or email + password if you set a password in Settings.
-- **Forgot password** sends a single-use reset link (hashed token, 1-hour expiry) via the Brevo HTTP API.
 
 ## Tech stack
 
@@ -41,7 +40,7 @@ ordexa-app/
 ├── server/            Express backend
 │   ├── prisma/        schema, migrations, seed
 │   └── src/
-│       ├── controllers/  auth (Google/login/forgot) + data (CRUD, settings)
+│       ├── controllers/  auth (Google/login) + data (CRUD, settings)
 │       ├── middleware/   JWT auth guard
 │       └── routes/       API map
 ├── render.yaml        Render blueprint (web + Postgres)
@@ -71,7 +70,6 @@ For frontend-only development with hot reload: `npm run dev:server` and `npm run
 3. When asked for env values:
    - `APP_BASE_URL` = your Render URL, e.g. `https://ordexa.onrender.com` (no trailing slash)
    - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` = from Google setup below
-   - `BREVO_API_KEY` + `MAIL_FROM` = optional, only for forgot-password emails (same Brevo account as CookedGPT; `MAIL_FROM` = `ORDEXA <your verified sender email>`)
    - `DATABASE_URL` and `JWT_SECRET` are filled automatically by the blueprint.
 4. Deploy. Open the URL — landing page should show. Sign up with Google to test.
 
@@ -94,7 +92,6 @@ Same as CookedGPT, but a **new** OAuth client for ORDEXA:
 |---|---|---|
 | `DATABASE_URL` | Render blueprint (auto) | Postgres connection |
 | `JWT_SECRET` | Render blueprint (generated) | Signs login tokens |
-| `APP_BASE_URL` | You set | Public URL, used for Google redirect + reset links |
+| `APP_BASE_URL` | You set | Public URL, used for Google redirect |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | You set | Google sign-in |
-| `BREVO_API_KEY` / `MAIL_FROM` | Optional | Forgot-password emails |
 | `PORT` | Render (auto) | Server port |
