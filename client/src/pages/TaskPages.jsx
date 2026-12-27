@@ -1,22 +1,50 @@
 // Today / Weekly / Monthly pages + Add/Edit task modal.
 import React, { useState } from 'react';
 import { api } from '../api/client';
-import { Character, TaskRow, Modal, ProgressBar, PRIORITY_COLOR } from '../components/ui';
+import { Character, TaskRow, Modal, ProgressBar, PRIORITY_COLOR, ConfirmDelete } from '../components/ui';
 import { today, addDays, weekDays, fmtLong, fmtShort, parse, expressionFor } from '../lib/dates';
+
+// "6:00 PM" -> "18:00" for <input type="time">; Anytime/garbage -> ''.
+function labelToTime(label) {
+  const m = /^(1[0-2]|[1-9]):([0-5]\d)\s(AM|PM)$/.exec(label || '');
+  if (!m) return '';
+  let h = Number(m[1]) % 12;
+  if (m[3] === 'PM') h += 12;
+  return `${String(h).padStart(2, '0')}:${m[2]}`;
+}
+function timeToLabel(time) {
+  if (!time) return 'Anytime';
+  const [h, min] = time.split(':').map(Number);
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  return `${h % 12 || 12}:${String(min).padStart(2, '0')} ${suffix}`;
+}
+export const validDateStr = (s) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
+  if (!m) return false;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (y < 2000 || y > 2100) return false;
+  const dt = new Date(y, mo - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d;
+};
 
 export function TaskModal({ task, defaultDate, onClose, refresh, toast }) {
   const [form, setForm] = useState({
     title: task?.title || '', category: task?.category || 'Personal',
     priority: task?.priority || 'Low', dueDate: task?.dueDate || defaultDate || today(),
-    timeLabel: task?.timeLabel || 'Anytime',
+    time: labelToTime(task?.timeLabel),
   });
   const [busy, setBusy] = useState(false);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   async function save(e) {
-    e.preventDefault(); setBusy(true);
+    e.preventDefault();
+    if (!form.title.trim()) { toast('Task title is required.'); return; }
+    if (!validDateStr(form.dueDate)) { toast('Pick a real date between 2000 and 2100.'); return; }
+    if (form.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(form.time)) { toast('Pick a real time, or leave it empty for Anytime.'); return; }
+    setBusy(true);
+    const body = { title: form.title.trim(), category: form.category, priority: form.priority, dueDate: form.dueDate, timeLabel: timeToLabel(form.time) };
     try {
-      if (task) await api(`/tasks/${task.id}`, { method: 'PUT', body: form });
-      else await api('/tasks', { method: 'POST', body: form });
+      if (task) await api(`/tasks/${task.id}`, { method: 'PUT', body });
+      else await api('/tasks', { method: 'POST', body });
       await refresh(); onClose(); toast(task ? 'Task updated.' : 'Task added.');
     } catch (err) { toast(err.message); } finally { setBusy(false); }
   }
@@ -24,12 +52,12 @@ export function TaskModal({ task, defaultDate, onClose, refresh, toast }) {
     <Modal title={task ? 'Edit task' : 'Add task'} onClose={onClose}>
       <form onSubmit={save}>
         <div className="field"><label>Task</label>
-          <input value={form.title} onChange={(e) => set('title', e.target.value)} placeholder="What needs doing?" required autoFocus /></div>
+          <input value={form.title} maxLength={120} onChange={(e) => set('title', e.target.value)} placeholder="What needs doing?" required autoFocus /></div>
         <div className="form-row">
           <div className="field"><label>Date</label>
-            <input type="date" value={form.dueDate} onChange={(e) => set('dueDate', e.target.value)} required /></div>
-          <div className="field"><label>Time</label>
-            <input value={form.timeLabel} onChange={(e) => set('timeLabel', e.target.value)} placeholder="Anytime" /></div>
+            <input type="date" value={form.dueDate} min="2000-01-01" max="2100-12-31" onChange={(e) => set('dueDate', e.target.value)} required /></div>
+          <div className="field"><label>Time <span className="field-hint">(empty = Anytime)</span></label>
+            <input type="time" value={form.time} onChange={(e) => set('time', e.target.value)} /></div>
         </div>
         <div className="field"><label>Category</label>
           <select value={form.category} onChange={(e) => set('category', e.target.value)}>
@@ -52,24 +80,36 @@ export function TaskModal({ task, defaultDate, onClose, refresh, toast }) {
   );
 }
 
-export function useTaskActions(refresh, toast) {
+export function useTaskActions(refresh, toast, character = 'Pebble') {
   const [modal, setModal] = useState(null); // {task?, date?}
+  const [confirmTask, setConfirmTask] = useState(null);
+  const [deleting, setDeleting] = useState(false);
   const toggle = async (task) => {
     try { await api(`/tasks/${task.id}`, { method: 'PUT', body: { isDone: !task.isDone } }); await refresh(); }
     catch (e) { toast(e.message); }
   };
-  const remove = async (task) => {
-    try { await api(`/tasks/${task.id}`, { method: 'DELETE' }); await refresh(); toast('Task deleted.'); }
-    catch (e) { toast(e.message); }
-  };
-  const modalEl = modal ? (
-    <TaskModal task={modal.task} defaultDate={modal.date} onClose={() => setModal(null)} refresh={refresh} toast={toast} />
-  ) : null;
+  const remove = (task) => setConfirmTask(task); // asks first, sad character
+  async function doRemove() {
+    setDeleting(true);
+    try {
+      await api(`/tasks/${confirmTask.id}`, { method: 'DELETE' });
+      setConfirmTask(null); await refresh(); toast('Task deleted.');
+    } catch (e) { toast(e.message); } finally { setDeleting(false); }
+  }
+  const modalEl = (
+    <>
+      {modal && <TaskModal task={modal.task} defaultDate={modal.date} onClose={() => setModal(null)} refresh={refresh} toast={toast} />}
+      {confirmTask && (
+        <ConfirmDelete character={character} title="Delete task?" itemName={confirmTask.title}
+          busy={deleting} onCancel={() => setConfirmTask(null)} onConfirm={doRemove} />
+      )}
+    </>
+  );
   return { toggle, remove, openAdd: (date) => setModal({ date }), openEdit: (task) => setModal({ task }), modalEl };
 }
 
 export function TodayPage({ data, refresh, toast }) {
-  const { toggle, remove, openAdd, openEdit, modalEl } = useTaskActions(refresh, toast);
+  const { toggle, remove, openAdd, openEdit, modalEl } = useTaskActions(refresh, toast, data.user.character);
   const t = today();
   const todays = data.tasks.filter((x) => x.dueDate === t);
   const pending = todays.filter((x) => !x.isDone);
@@ -154,7 +194,7 @@ export function WeeklyPage({ data, refresh, toast }) {
 }
 
 export function MonthlyPage({ data, refresh, toast }) {
-  const { toggle, remove, openAdd, openEdit, modalEl } = useTaskActions(refresh, toast);
+  const { toggle, remove, openAdd, openEdit, modalEl } = useTaskActions(refresh, toast, data.user.character);
   const now = new Date();
   const [cursor, setCursor] = useState({ y: now.getFullYear(), m: now.getMonth() });
   const first = new Date(cursor.y, cursor.m, 1);

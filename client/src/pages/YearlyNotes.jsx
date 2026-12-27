@@ -1,21 +1,28 @@
 // Yearly goals + important dates, and Notes with editor toolbar.
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
-import { Modal, ProgressBar, PRIORITY_COLOR } from '../components/ui';
+import { Modal, ProgressBar, PRIORITY_COLOR, ConfirmDelete } from '../components/ui';
+import { validDateStr } from './TaskPages';
 
 const GOAL_COLORS = ['#8B7BB8', '#5F8A72', '#E0A899', '#7FA8C9', '#D8A84E'];
 
 export function YearlyPage({ data, refresh, toast }) {
   const [goalModal, setGoalModal] = useState(null);
   const [dateModal, setDateModal] = useState(null);
+  const [confirmDel, setConfirmDel] = useState(null); // {path,id,label,title}
+  const [deleting, setDeleting] = useState(false);
   async function bump(goal, delta) {
     const current = Math.max(0, Math.min(goal.target, goal.current + delta));
     try { await api(`/goals/${goal.id}`, { method: 'PUT', body: { current } }); await refresh(); }
     catch (e) { toast(e.message); }
   }
-  async function remove(path, id, label) {
-    try { await api(`/${path}/${id}`, { method: 'DELETE' }); await refresh(); toast(`${label} deleted.`); }
-    catch (e) { toast(e.message); }
+  const remove = (path, id, label, title) => setConfirmDel({ path, id, label, title }); // asks first
+  async function doRemove() {
+    setDeleting(true);
+    try {
+      await api(`/${confirmDel.path}/${confirmDel.id}`, { method: 'DELETE' });
+      setConfirmDel(null); await refresh(); toast(`${confirmDel.label} deleted.`);
+    } catch (e) { toast(e.message); } finally { setDeleting(false); }
   }
   const quarters = [
     ['Q1', 'January – March'], ['Q2', 'April – June'], ['Q3', 'July – September'], ['Q4', 'October – December'],
@@ -40,7 +47,7 @@ export function YearlyPage({ data, refresh, toast }) {
                 <button className="btn-soft" style={{ padding: '8px 16px' }} onClick={() => bump(g, 1)} aria-label="One more">+1</button>
                 <span style={{ flex: 1 }} />
                 <button className="text-btn" onClick={() => setGoalModal(g)}>Edit</button>
-                <button className="text-btn muted-btn" onClick={() => remove('goals', g.id, 'Goal')}>Delete</button>
+                <button className="text-btn muted-btn" onClick={() => remove('goals', g.id, 'Goal', g.title)}>Delete</button>
               </div>
             </div>
           );
@@ -59,7 +66,7 @@ export function YearlyPage({ data, refresh, toast }) {
               <div className="date-item" key={d.id}>
                 <span className="priority-dot" style={{ background: PRIORITY_COLOR[d.priority] }} />
                 <div><b>{d.title}</b><span>{d.dateLabel}</span></div>
-                <button className="text-btn muted-btn" onClick={() => remove('dates', d.id, 'Date')}>Delete</button>
+                <button className="text-btn muted-btn" onClick={() => remove('dates', d.id, 'Date', d.title)}>Delete</button>
               </div>
             ))}
             {data.dates.filter((d) => d.quarter === i + 1).length === 0 && <div className="empty" style={{ padding: '10px 0' }}>Nothing marked.</div>}
@@ -68,39 +75,61 @@ export function YearlyPage({ data, refresh, toast }) {
       </div>
       {goalModal && <GoalModal goal={goalModal.id ? goalModal : null} onClose={() => setGoalModal(null)} refresh={refresh} toast={toast} />}
       {dateModal && <DateModal onClose={() => setDateModal(null)} refresh={refresh} toast={toast} />}
+      {confirmDel && (
+        <ConfirmDelete character={data.user.character} title={`Delete ${confirmDel.label.toLowerCase()}?`}
+          itemName={confirmDel.title} busy={deleting}
+          onCancel={() => setConfirmDel(null)} onConfirm={doRemove} />
+      )}
     </>
   );
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const fmtLabel = (dateStr) => {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return `${d} ${MONTHS[m - 1]} ${y}`;
+};
+
 function GoalModal({ goal, onClose, refresh, toast }) {
   const [f, setF] = useState({
-    title: goal?.title || '', category: goal?.category || 'Personal growth', dueLabel: goal?.dueLabel || '',
+    title: goal?.title || '', category: goal?.category || 'Personal growth', dueDate: '',
     current: goal?.current ?? 0, target: goal?.target ?? 10, unit: goal?.unit || 'steps',
     color: goal?.color || GOAL_COLORS[0],
   });
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   async function save(e) {
     e.preventDefault();
+    if (!f.title.trim()) { toast('Goal title is required.'); return; }
+    if (f.dueDate && !validDateStr(f.dueDate)) { toast('Pick a real due date between 2000 and 2100.'); return; }
+    const current = Number(f.current); const target = Number(f.target);
+    if (!Number.isInteger(current) || current < 0 || current > 1000000) { toast('Done so far must be a number between 0 and 10,00,000.'); return; }
+    if (!Number.isInteger(target) || target < 1 || target > 1000000) { toast('Target must be a number between 1 and 10,00,000.'); return; }
+    const body = {
+      title: f.title.trim(), category: f.category.trim(), unit: f.unit.trim(), color: f.color,
+      current, target,
+      dueLabel: f.dueDate ? `Due ${fmtLabel(f.dueDate)}` : (goal?.dueLabel || ''),
+    };
     try {
-      if (goal) await api(`/goals/${goal.id}`, { method: 'PUT', body: f });
-      else await api('/goals', { method: 'POST', body: f });
+      if (goal) await api(`/goals/${goal.id}`, { method: 'PUT', body });
+      else await api('/goals', { method: 'POST', body });
       await refresh(); onClose(); toast('Goal saved.');
     } catch (err) { toast(err.message); }
   }
   return (
     <Modal title={goal ? 'Edit goal' : 'Add goal'} onClose={onClose}>
       <form onSubmit={save}>
-        <div className="field"><label>Goal</label><input value={f.title} onChange={(e) => set('title', e.target.value)} placeholder="Read 24 books" required autoFocus /></div>
+        <div className="field"><label>Goal</label><input value={f.title} maxLength={120} onChange={(e) => set('title', e.target.value)} placeholder="Read 24 books" required autoFocus /></div>
         <div className="form-row">
-          <div className="field"><label>Category</label><input value={f.category} onChange={(e) => set('category', e.target.value)} /></div>
-          <div className="field"><label>Due</label><input value={f.dueLabel} onChange={(e) => set('dueLabel', e.target.value)} placeholder="Due 30 Nov" /></div>
+          <div className="field"><label>Category</label><input value={f.category} maxLength={40} onChange={(e) => set('category', e.target.value)} /></div>
+          <div className="field"><label>Due date <span className="field-hint">(optional)</span></label>
+            <input type="date" value={f.dueDate} min="2000-01-01" max="2100-12-31" onChange={(e) => set('dueDate', e.target.value)} /></div>
         </div>
         <div className="form-row">
-          <div className="field"><label>Done so far</label><input type="number" min="0" value={f.current} onChange={(e) => set('current', e.target.value)} /></div>
-          <div className="field"><label>Target</label><input type="number" min="1" value={f.target} onChange={(e) => set('target', e.target.value)} /></div>
+          <div className="field"><label>Done so far</label><input type="number" min="0" max="1000000" step="1" value={f.current} onChange={(e) => set('current', e.target.value)} /></div>
+          <div className="field"><label>Target</label><input type="number" min="1" max="1000000" step="1" value={f.target} onChange={(e) => set('target', e.target.value)} /></div>
         </div>
         <div className="form-row">
-          <div className="field"><label>Unit</label><input value={f.unit} onChange={(e) => set('unit', e.target.value)} placeholder="books" /></div>
+          <div className="field"><label>Unit</label><input value={f.unit} maxLength={30} onChange={(e) => set('unit', e.target.value)} placeholder="books" /></div>
           <div className="field"><label>Colour</label>
             <div style={{ display: 'flex', gap: 8, paddingTop: 6 }}>
               {GOAL_COLORS.map((c) => (
@@ -119,25 +148,23 @@ function GoalModal({ goal, onClose, refresh, toast }) {
 }
 
 function DateModal({ onClose, refresh, toast }) {
-  const [f, setF] = useState({ title: '', dateLabel: '', quarter: 1, priority: 'Low' });
+  const [f, setF] = useState({ title: '', date: '', priority: 'Low' });
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   async function save(e) {
     e.preventDefault();
-    try { await api('/dates', { method: 'POST', body: f }); await refresh(); onClose(); toast('Date added.'); }
+    if (!f.title.trim()) { toast('Title is required.'); return; }
+    if (!validDateStr(f.date)) { toast('Pick a real date between 2000 and 2100.'); return; }
+    const month = Number(f.date.split('-')[1]);
+    const body = { title: f.title.trim(), dateLabel: fmtLabel(f.date), quarter: Math.floor((month - 1) / 3) + 1, priority: f.priority };
+    try { await api('/dates', { method: 'POST', body }); await refresh(); onClose(); toast('Date added.'); }
     catch (err) { toast(err.message); }
   }
   return (
     <Modal title="Add important date" onClose={onClose}>
       <form onSubmit={save}>
-        <div className="field"><label>Title</label><input value={f.title} onChange={(e) => set('title', e.target.value)} placeholder="Renew passport" required autoFocus /></div>
-        <div className="form-row">
-          <div className="field"><label>Date</label><input value={f.dateLabel} onChange={(e) => set('dateLabel', e.target.value)} placeholder="12 Feb" required /></div>
-          <div className="field"><label>Quarter</label>
-            <select value={f.quarter} onChange={(e) => set('quarter', e.target.value)}>
-              <option value="1">Q1 · Jan–Mar</option><option value="2">Q2 · Apr–Jun</option>
-              <option value="3">Q3 · Jul–Sep</option><option value="4">Q4 · Oct–Dec</option>
-            </select></div>
-        </div>
+        <div className="field"><label>Title</label><input value={f.title} maxLength={120} onChange={(e) => set('title', e.target.value)} placeholder="Renew passport" required autoFocus /></div>
+        <div className="field"><label>Date</label>
+          <input type="date" value={f.date} min="2000-01-01" max="2100-12-31" onChange={(e) => set('date', e.target.value)} required /></div>
         <div className="field"><label>Priority</label>
           <div className="priority-pick">
             {['High', 'Medium', 'Low'].map((p) => (
@@ -159,6 +186,8 @@ const stripHtml = (html) => { const d = document.createElement('div'); d.innerHT
 
 export function NotesPage({ data, refresh, toast }) {
   const [query, setQuery] = useState('');
+  const [confirmNote, setConfirmNote] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [activeId, setActiveId] = useState(data.notes[0]?.id || null);
   const bodyRef = useRef(null);
   const saveTimer = useRef(null);
@@ -176,6 +205,8 @@ export function NotesPage({ data, refresh, toast }) {
   }
   function queueSave(patch) {
     if (!active) return;
+    if (patch.title !== undefined && patch.title.length > 120) { toast('Note title can be at most 120 characters.'); return; }
+    if (patch.body !== undefined && patch.body.length > 20000) { toast('This note is full (20,000 characters). Start a new note to continue.'); return; }
     clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(async () => {
       try { await api(`/notes/${active.id}`, { method: 'PUT', body: patch }); await refresh(); }
@@ -185,8 +216,11 @@ export function NotesPage({ data, refresh, toast }) {
   const cmd = (command) => { document.execCommand(command, false, null); bodyRef.current?.focus(); queueSave({ body: bodyRef.current.innerHTML }); };
   async function removeNote() {
     if (!active) return;
-    try { await api(`/notes/${active.id}`, { method: 'DELETE' }); setActiveId(null); await refresh(); toast('Note deleted.'); }
-    catch (e) { toast(e.message); }
+    setDeleting(true);
+    try {
+      await api(`/notes/${active.id}`, { method: 'DELETE' });
+      setConfirmNote(false); setActiveId(null); await refresh(); toast('Note deleted.');
+    } catch (e) { toast(e.message); } finally { setDeleting(false); }
   }
 
   return (
@@ -197,7 +231,7 @@ export function NotesPage({ data, refresh, toast }) {
       </div>
       <div className="notes-grid">
         <div className="card">
-          <input className="note-search" placeholder="Search notes" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input className="note-search" placeholder="Search notes" maxLength={100} value={query} onChange={(e) => setQuery(e.target.value)} />
           {filtered.length === 0 && <div className="empty">No notes found.</div>}
           {filtered.map((n) => (
             <button key={n.id} type="button" className={`note-item ${active?.id === n.id ? 'active' : ''}`} onClick={() => setActiveId(n.id)}>
@@ -217,9 +251,9 @@ export function NotesPage({ data, refresh, toast }) {
                 <button type="button" onClick={() => { document.execCommand('insertText', false, '☐ '); queueSave({ body: bodyRef.current.innerHTML }); }}>Checklist</button>
                 <span style={{ flex: 1 }} />
                 <button type="button" onClick={() => queueSave({ pinned: !active.pinned })}>{active.pinned ? 'Unpin' : 'Pin'}</button>
-                <button type="button" onClick={removeNote}>Delete</button>
+                <button type="button" onClick={() => setConfirmNote(true)}>Delete</button>
               </div>
-              <input className="note-title-input" defaultValue={active.title} key={active.id}
+              <input className="note-title-input" defaultValue={active.title} key={active.id} maxLength={120}
                 onChange={(e) => queueSave({ title: e.target.value })} placeholder="Note title" />
               <div className="note-edited">
                 Last edited {new Date(active.updatedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
@@ -232,6 +266,10 @@ export function NotesPage({ data, refresh, toast }) {
           )}
         </div>
       </div>
+      {confirmNote && active && (
+        <ConfirmDelete character={data.user.character} title="Delete note?" itemName={active.title}
+          busy={deleting} onCancel={() => setConfirmNote(false)} onConfirm={removeNote} />
+      )}
     </>
   );
 }

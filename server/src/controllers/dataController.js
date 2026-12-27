@@ -4,9 +4,50 @@ const bcrypt = require('bcryptjs');
 const prisma = require('../config/db');
 const { publicUser } = require('../utils/helpers');
 
-const clean = (v, max = 300) => String(v ?? '').trim().slice(0, max);
+const clean = (v) => String(v ?? '').trim();
+// Length limits are REJECTED with a friendly message, never silently
+// stored — huge input must not be able to bloat or crash the site.
+const tooLong = (v, max, label) =>
+  String(v ?? '').trim().length > max ? `${label} can be at most ${max} characters.` : null;
 const PRIORITIES = ['High', 'Medium', 'Low'];
 const priority = (v) => (PRIORITIES.includes(v) ? v : 'Low');
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const daysInMonth = (y, m) => new Date(y, m, 0).getDate();
+// Real calendar date, year 2000-2100. Rejects 04-04-54673, 2026-02-30, junk.
+function validDateStr(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
+  if (!m) return false;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  return y >= 2000 && y <= 2100 && mo >= 1 && mo <= 12 && d >= 1 && d <= daysInMonth(y, mo);
+}
+// "12 Feb" or "12 Feb 2027" with a real day/month and sane year.
+function validDateLabel(s) {
+  const m = /^(\d{1,2}) ([A-Z][a-z]{2})(?: (\d{4}))?$/.exec(s || '');
+  if (!m) return false;
+  const mo = MONTHS.indexOf(m[2]) + 1;
+  if (!mo) return false;
+  const y = m[3] ? Number(m[3]) : 2024; // leap year so 29 Feb labels pass
+  if (y < 2000 || y > 2100) return false;
+  const d = Number(m[1]);
+  return d >= 1 && d <= daysInMonth(y, mo);
+}
+// "Anytime", "6:00 PM" or 24h "18:00" (normalised to 12h). Garbage rejected.
+function normaliseTime(v) {
+  const s = clean(v);
+  if (!s || s === 'Anytime') return 'Anytime';
+  let m = /^(1[0-2]|[1-9]):([0-5]\d)\s?(AM|PM)$/i.exec(s);
+  if (m) return `${Number(m[1])}:${m[2]} ${m[3].toUpperCase()}`;
+  m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(s);
+  if (m) {
+    const h = Number(m[1]);
+    return `${h % 12 || 12}:${m[2]} ${h >= 12 ? 'PM' : 'AM'}`;
+  }
+  return null;
+}
+const intIn = (v, min, max) => {
+  const n = Number(v);
+  return Number.isInteger(n) && n >= min && n <= max ? n : null;
+};
 
 // GET /api/bootstrap — everything the app needs after login, one call.
 exports.bootstrap = async (req, res) => {
@@ -25,11 +66,15 @@ exports.bootstrap = async (req, res) => {
 exports.updateMe = async (req, res) => {
   const b = req.body || {};
   const data = {};
-  if (b.name !== undefined) data.name = clean(b.name, 100) || 'Friend';
+  if (b.name !== undefined) {
+    const err = tooLong(b.name, 60, 'Name');
+    if (err) return res.status(400).json({ message: err });
+    data.name = clean(b.name) || 'Friend';
+  }
   if (['Pebble', 'Sunny', 'Sprout', 'Cloud', 'Drop', 'Bloom'].includes(b.character)) data.character = b.character;
   if (['Light', 'Warm', 'Dark'].includes(b.appearance)) data.appearance = b.appearance;
-  if (b.timezone !== undefined) data.timezone = clean(b.timezone, 60);
-  if (b.language !== undefined) data.language = clean(b.language, 60);
+  if (['India (GMT+5:30)', 'UTC', 'London (GMT+0)', 'New York (GMT-5)', 'Dubai (GMT+4)', 'Singapore (GMT+8)'].includes(b.timezone)) data.timezone = b.timezone;
+  if (['English (India)', 'English (US)', 'Gujarati', 'Hindi'].includes(b.language)) data.language = b.language;
   for (const k of ['keepNotesPrivate', 'characterReactions', 'reminderDaily', 'reminderWeekly', 'reminderDeadline']) {
     if (typeof b[k] === 'boolean') data[k] = b[k];
   }
@@ -40,8 +85,8 @@ exports.updateMe = async (req, res) => {
 // POST /api/me/password — set or change password (enables manual login).
 exports.setPassword = async (req, res) => {
   const { currentPassword, newPassword } = req.body || {};
-  if (!newPassword || String(newPassword).length < 8) {
-    return res.status(400).json({ message: 'Password must be at least 8 characters.' });
+  if (!newPassword || String(newPassword).length < 8 || String(newPassword).length > 128) {
+    return res.status(400).json({ message: 'Password must be between 8 and 128 characters.' });
   }
   const user = await prisma.user.findUnique({ where: { id: req.userId } });
   if (user.passwordHash) {
@@ -97,45 +142,102 @@ function crud(model, pick) {
   };
 }
 
+const TASK_CATEGORIES = ['Personal', 'Work', 'Health', 'Errands', 'Home', 'Study', 'Finance'];
 exports.tasks = crud('task', (b, partial) => {
   const d = {};
-  if (!partial || b.title !== undefined) { d.title = clean(b.title); if (!d.title) return { __error: 'Task title is required.' }; }
-  if (!partial || b.dueDate !== undefined) {
-    d.dueDate = clean(b.dueDate, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(d.dueDate)) return { __error: 'Pick a date.' };
+  if (!partial || b.title !== undefined) {
+    const err = tooLong(b.title, 120, 'Task title');
+    if (err) return { __error: err };
+    d.title = clean(b.title);
+    if (!d.title) return { __error: 'Task title is required.' };
   }
-  if (b.category !== undefined) d.category = clean(b.category, 40) || 'Personal';
+  if (!partial || b.dueDate !== undefined) {
+    d.dueDate = clean(b.dueDate);
+    if (!validDateStr(d.dueDate)) return { __error: 'Pick a real date between 2000 and 2100.' };
+  }
+  if (b.category !== undefined) d.category = TASK_CATEGORIES.includes(b.category) ? b.category : 'Personal';
   if (b.priority !== undefined) d.priority = priority(b.priority);
-  if (b.timeLabel !== undefined) d.timeLabel = clean(b.timeLabel, 20) || 'Anytime';
+  if (b.timeLabel !== undefined) {
+    d.timeLabel = normaliseTime(b.timeLabel);
+    if (!d.timeLabel) return { __error: 'Pick a real time (like 6:00 PM), or leave it as Anytime.' };
+  }
   if (typeof b.isDone === 'boolean') { d.isDone = b.isDone; d.completedAt = b.isDone ? new Date() : null; }
   return d;
 });
 
 exports.goals = crud('goal', (b, partial) => {
   const d = {};
-  if (!partial || b.title !== undefined) { d.title = clean(b.title); if (!d.title) return { __error: 'Goal title is required.' }; }
-  if (b.category !== undefined) d.category = clean(b.category, 40) || 'Personal growth';
-  if (b.dueLabel !== undefined) d.dueLabel = clean(b.dueLabel, 40);
-  if (b.unit !== undefined) d.unit = clean(b.unit, 30) || 'steps';
-  if (b.color !== undefined) d.color = clean(b.color, 20);
-  if (b.current !== undefined) d.current = Math.max(0, parseInt(b.current, 10) || 0);
-  if (b.target !== undefined) d.target = Math.max(1, parseInt(b.target, 10) || 1);
+  if (!partial || b.title !== undefined) {
+    const err = tooLong(b.title, 120, 'Goal title');
+    if (err) return { __error: err };
+    d.title = clean(b.title);
+    if (!d.title) return { __error: 'Goal title is required.' };
+  }
+  if (b.category !== undefined) {
+    const err = tooLong(b.category, 40, 'Category');
+    if (err) return { __error: err };
+    d.category = clean(b.category) || 'Personal growth';
+  }
+  if (b.dueLabel !== undefined) {
+    d.dueLabel = clean(b.dueLabel);
+    const m = /^Due (.+)$/.exec(d.dueLabel);
+    if (d.dueLabel && (!m || !validDateLabel(m[1]))) {
+      return { __error: 'Pick a real due date between 2000 and 2100.' };
+    }
+  }
+  if (b.unit !== undefined) {
+    const err = tooLong(b.unit, 30, 'Unit');
+    if (err) return { __error: err };
+    d.unit = clean(b.unit) || 'steps';
+  }
+  if (b.color !== undefined) {
+    if (!/^#[0-9A-Fa-f]{6}$/.test(clean(b.color))) return { __error: 'Pick a colour from the list.' };
+    d.color = clean(b.color);
+  }
+  if (b.current !== undefined) {
+    d.current = intIn(b.current, 0, 1000000);
+    if (d.current === null) return { __error: 'Done so far must be a whole number between 0 and 10,00,000.' };
+  }
+  if (b.target !== undefined) {
+    d.target = intIn(b.target, 1, 1000000);
+    if (d.target === null) return { __error: 'Target must be a whole number between 1 and 10,00,000.' };
+  }
   return d;
 });
 
 exports.dates = crud('importantDate', (b, partial) => {
   const d = {};
-  if (!partial || b.title !== undefined) { d.title = clean(b.title); if (!d.title) return { __error: 'Title is required.' }; }
-  if (!partial || b.dateLabel !== undefined) { d.dateLabel = clean(b.dateLabel, 20); if (!d.dateLabel) return { __error: 'Date is required.' }; }
-  if (!partial || b.quarter !== undefined) d.quarter = Math.min(4, Math.max(1, parseInt(b.quarter, 10) || 1));
+  if (!partial || b.title !== undefined) {
+    const err = tooLong(b.title, 120, 'Title');
+    if (err) return { __error: err };
+    d.title = clean(b.title);
+    if (!d.title) return { __error: 'Title is required.' };
+  }
+  if (!partial || b.dateLabel !== undefined) {
+    d.dateLabel = clean(b.dateLabel);
+    if (!validDateLabel(d.dateLabel)) return { __error: 'Pick a real date between 2000 and 2100.' };
+  }
+  if (!partial || b.quarter !== undefined) {
+    d.quarter = intIn(b.quarter, 1, 4);
+    if (d.quarter === null) return { __error: 'Quarter must be between 1 and 4.' };
+  }
   if (b.priority !== undefined) d.priority = priority(b.priority);
   return d;
 });
 
 exports.notes = crud('note', (b) => {
   const d = {};
-  if (b.title !== undefined) d.title = clean(b.title, 200) || 'Untitled note';
-  if (b.body !== undefined) d.body = String(b.body).slice(0, 50000);
+  if (b.title !== undefined) {
+    const err = tooLong(b.title, 120, 'Note title');
+    if (err) return { __error: err };
+    d.title = clean(b.title) || 'Untitled note';
+  }
+  if (b.body !== undefined) {
+    if (String(b.body).length > 20000) {
+      return { __error: 'This note is full (20,000 characters). Start a new note to continue.' };
+    }
+    d.body = String(b.body);
+  }
   if (typeof b.pinned === 'boolean') d.pinned = b.pinned;
   return d;
 });

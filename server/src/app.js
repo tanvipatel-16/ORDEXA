@@ -10,7 +10,7 @@ const app = express();
 app.set('trust proxy', 1);
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(cors());
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '256kb' })); // notes cap at 20k chars; huge bodies rejected
 
 app.get('/api/health', (req, res) => res.json({ ok: true, app: 'ORDEXA' }));
 app.use('/api', api);

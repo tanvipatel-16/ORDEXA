@@ -1,7 +1,7 @@
 // ORDEXA app shell — landing, auth card, sidebar/bottom-nav, dashboard.
 import React, { useCallback, useEffect, useState } from 'react';
 import { api, getToken, setToken } from './api/client';
-import { Logo, Character, GoogleButton } from './components/ui';
+import { Logo, Character, GoogleButton, useBackClose } from './components/ui';
 import { today, weekDays, greeting, fmtLong, parse, expressionFor } from './lib/dates';
 import { TodayPage, WeeklyPage, MonthlyPage } from './pages/TaskPages';
 import { YearlyPage, NotesPage } from './pages/YearlyNotes';
@@ -14,10 +14,16 @@ const NAV = [
   ['calendar', 'Calendar', '▣'], ['characters', 'Characters', '◉'], ['settings', 'Settings', '⚙'],
 ];
 
+const PAGE_KEYS = NAV.map(([k]) => k);
+const pageFromHash = () => {
+  const key = window.location.hash.replace('#/', '').replace('#', '');
+  return PAGE_KEYS.includes(key) ? key : 'dashboard';
+};
+
 export default function App() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(Boolean(getToken()));
-  const [page, setPage] = useState('dashboard');
+  const [page, setPage] = useState(pageFromHash);
   const [authView, setAuthView] = useState(null); // 'signup' | 'login'
   const [toastMsg, setToastMsg] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
@@ -52,8 +58,24 @@ export default function App() {
     refresh();
   }, [refresh, toast]);
 
-  const logout = () => { setToken(null); setData(null); setPage('dashboard'); document.documentElement.dataset.theme = 'Warm'; };
-  const go = (p) => { setPage(p); setMoreOpen(false); window.scrollTo({ top: 0 }); };
+  // Browser/mouse Back & Forward move between in-app screens
+  // (hash history), instead of leaving the website entirely.
+  useEffect(() => {
+    const onPop = () => { setPage(pageFromHash()); setMoreOpen(false); window.scrollTo({ top: 0 }); };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  const logout = () => {
+    setToken(null); setData(null); setPage('dashboard');
+    window.history.replaceState({}, '', window.location.pathname);
+    document.documentElement.dataset.theme = 'Warm';
+  };
+  const go = (p) => {
+    setMoreOpen(false);
+    if (p !== page) window.history.pushState({ page: p }, '', `#/${p}`);
+    setPage(p); window.scrollTo({ top: 0 });
+  };
 
   // Public pages — no login needed (Google OAuth branding links here).
   if (window.location.pathname === '/privacy') return <PrivacyPage />;
@@ -141,16 +163,14 @@ export default function App() {
         </button>
       </nav>
       {moreOpen && (
-        <div className="more-sheet" onClick={() => setMoreOpen(false)}>
-          <div className="more-card" onClick={(e) => e.stopPropagation()}>
+        <MoreSheet onClose={() => setMoreOpen(false)}>
             {NAV.filter(([k]) => ['monthly', 'yearly', 'calendar', 'characters', 'settings'].includes(k)).map(([key, label]) => (
               <button key={key} type="button" className={`nav-item ${page === key ? 'active' : ''}`} onClick={() => go(key)}>
                 <span className="nav-dot" />{label}
               </button>
             ))}
             <button type="button" className="nav-item" onClick={logout}><span className="nav-dot" />Log out</button>
-          </div>
-        </div>
+        </MoreSheet>
       )}
       {toastMsg && <div className="toast">{toastMsg}</div>}
     </div>
@@ -299,7 +319,7 @@ function AuthCard({ view, setView, toast, onLoggedIn }) {
   const [show, setShow] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const close = () => setView(null);
+  const close = useBackClose(() => setView(null));
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') setView(null); };
@@ -342,10 +362,10 @@ function AuthCard({ view, setView, toast, onLoggedIn }) {
             <div className="or-divider">or</div>
             <form onSubmit={login}>
               <div className="field"><label>Email address</label>
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" required autoComplete="email" /></div>
+                <input type="email" value={email} maxLength={254} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" required autoComplete="email" /></div>
               <div className="field"><label>Password</label>
                 <div className="pass-wrap">
-                  <input type={show ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Your ORDEXA password" required autoComplete="current-password" />
+                  <input type={show ? 'text' : 'password'} value={password} maxLength={128} onChange={(e) => setPassword(e.target.value)} placeholder="Your ORDEXA password" required autoComplete="current-password" />
                   <button type="button" onClick={() => setShow(!show)}>{show ? 'Hide' : 'Show'}</button>
                 </div></div>
               <button className="btn-black" disabled={busy}>{busy ? 'Logging in…' : 'Log in'}</button>
@@ -356,6 +376,16 @@ function AuthCard({ view, setView, toast, onLoggedIn }) {
 
         <p className="auth-terms">By continuing, you agree to our <a href="/terms">Terms and Conditions</a> and <a href="/privacy">Privacy Policy</a>.</p>
       </div>
+    </div>
+  );
+}
+
+// Mobile "More" sheet — Back closes it instead of leaving the site.
+function MoreSheet({ onClose, children }) {
+  const close = useBackClose(onClose);
+  return (
+    <div className="more-sheet" onClick={close}>
+      <div className="more-card" onClick={(e) => e.stopPropagation()}>{children}</div>
     </div>
   );
 }

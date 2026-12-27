@@ -76,6 +76,7 @@ exports.login = async (req, res) => {
   const { email, password } = req.body || {};
   const generic = () => res.status(401).json({ message: 'Invalid email or password.' });
   if (!email || !password) return generic();
+  if (String(email).length > 254 || String(password).length > 128) return generic();
   const user = await prisma.user.findUnique({ where: { email: String(email).trim().toLowerCase() } });
   if (!user || !user.passwordHash) return generic();
   const ok = await bcrypt.compare(String(password), user.passwordHash);

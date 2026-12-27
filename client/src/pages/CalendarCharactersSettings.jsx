@@ -1,12 +1,12 @@
 // Calendar, Characters, Settings pages.
 import React, { useState } from 'react';
 import { api, getToken } from '../api/client';
-import { Character, CHARACTERS, EXPRESSIONS, Toggle, PRIORITY_COLOR } from '../components/ui';
+import { Character, CHARACTERS, EXPRESSIONS, Toggle, PRIORITY_COLOR, ConfirmDelete } from '../components/ui';
 import { today, toStr, parse, fmtLong, expressionFor, pad } from '../lib/dates';
 import { useTaskActions } from './TaskPages';
 
 export function CalendarPage({ data, refresh, toast }) {
-  const { openAdd, modalEl } = useTaskActions(refresh, toast);
+  const { openAdd, modalEl } = useTaskActions(refresh, toast, data.user.character);
   const now = new Date();
   const [cursor, setCursor] = useState({ y: now.getFullYear(), m: now.getMonth() });
   const [selected, setSelected] = useState(today());
@@ -130,6 +130,8 @@ export function SettingsPage({ data, refresh, toast, onLogout }) {
   const [name, setName] = useState(user.name);
   const [pw, setPw] = useState({ currentPassword: '', newPassword: '' });
   const [deleteText, setDeleteText] = useState('');
+  const [confirmAccount, setConfirmAccount] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const initials = user.name.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
   async function update(patch, msg) {
@@ -153,8 +155,9 @@ export function SettingsPage({ data, refresh, toast, onLogout }) {
     } catch { toast('Export failed. Please try again.'); }
   }
   async function deleteAccount() {
+    setDeleting(true);
     try { await api('/me', { method: 'DELETE', body: { confirm: deleteText } }); toast('Account deleted.'); onLogout(); }
-    catch (e) { toast(e.message); }
+    catch (e) { toast(e.message); setDeleting(false); }
   }
 
   return (
@@ -171,7 +174,7 @@ export function SettingsPage({ data, refresh, toast, onLogout }) {
             </div>
             <div className="field" style={{ marginTop: 22 }}><label>Your name</label>
               <div style={{ display: 'flex', gap: 10 }}>
-                <input value={name} onChange={(e) => setName(e.target.value)} />
+                <input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
                 <button className="btn-soft" onClick={() => update({ name }, 'Name saved.')}>Save</button>
               </div></div>
             <div className="kv-grid">
@@ -209,10 +212,10 @@ export function SettingsPage({ data, refresh, toast, onLogout }) {
             <form onSubmit={savePassword}>
               {user.hasPassword && (
                 <div className="field"><label>Current password</label>
-                  <input type="password" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} required /></div>
+                  <input type="password" value={pw.currentPassword} maxLength={128} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} required /></div>
               )}
               <div className="field"><label>New password</label>
-                <input type="password" value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} placeholder="At least 8 characters" required /></div>
+                <input type="password" value={pw.newPassword} minLength={8} maxLength={128} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} placeholder="At least 8 characters" required /></div>
               <button className="btn-black">Save password</button>
             </form>
           </div>
@@ -245,12 +248,17 @@ export function SettingsPage({ data, refresh, toast, onLogout }) {
             </div>
             <div className="field" style={{ marginTop: 20 }}>
               <label>Type DELETE to delete your account forever</label>
-              <input value={deleteText} onChange={(e) => setDeleteText(e.target.value)} placeholder="DELETE" />
+              <input value={deleteText} maxLength={10} onChange={(e) => setDeleteText(e.target.value)} placeholder="DELETE" />
             </div>
-            <button className="btn-danger-soft" onClick={deleteAccount} disabled={deleteText !== 'DELETE'}>Delete account</button>
+            <button className="btn-danger-soft" onClick={() => setConfirmAccount(true)} disabled={deleteText !== 'DELETE'}>Delete account</button>
           </div>
         </div>
       </div>
+      {confirmAccount && (
+        <ConfirmDelete character={user.character} title="Delete your account?"
+          itemName="your account and all your data" busy={deleting}
+          onCancel={() => setConfirmAccount(false)} onConfirm={deleteAccount} />
+      )}
     </>
   );
 }
