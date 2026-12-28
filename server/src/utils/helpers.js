@@ -1,15 +1,48 @@
 // Small shared helpers: tokens, dates, welcome seed data.
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const prisma = require('../config/db');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'dev-only-change-me';
+// JWT secret comes from the environment ONLY. In production the server
+// refuses to start without a strong one (Render generates it — see
+// render.yaml); the dev fallback exists so local work needs no setup and
+// must never sign real users' tokens.
+const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.RENDER);
+let JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET || JWT_SECRET.length < 32) {
+  if (isProd) throw new Error('JWT_SECRET env var is missing or shorter than 32 characters. Set it in Render Environment.');
+  console.warn('WARNING: using the built-in dev JWT secret. Set JWT_SECRET in server/.env for anything real.');
+  JWT_SECRET = 'dev-only-change-me';
+}
 
+// Login tokens: 7 days, HS256 pinned, issuer checked on verify. The token
+// lives in localStorage (see SECURITY.md for the trade-off); a 7-day life
+// limits how long a stolen token stays useful, and Google re-login is one
+// tap. No cookies are used anywhere, so there are no cookie flags to set.
 function signToken(user) {
-  return jwt.sign({ userId: user.id }, JWT_SECRET, { expiresIn: '30d' });
+  return jwt.sign({ userId: user.id }, JWT_SECRET, { expiresIn: '7d', algorithm: 'HS256', issuer: 'ordexa' });
 }
 function verifyToken(token) {
-  return jwt.verify(token, JWT_SECRET);
+  return jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'], issuer: 'ordexa' });
 }
+
+// Google OAuth "state" (CSRF protection for the login redirect): a
+// separate, 10-minute token with a purpose claim and random nonce. It is
+// NOT a login token — requireAuth rejects purpose tokens — so a leaked
+// state value can never be used as a session.
+function signOAuthState() {
+  return jwt.sign(
+    { purpose: 'oauth-state', nonce: crypto.randomBytes(16).toString('hex') },
+    JWT_SECRET,
+    { expiresIn: '10m', algorithm: 'HS256', issuer: 'ordexa' },
+  );
+}
+function verifyOAuthState(state) {
+  const payload = verifyToken(state);
+  if (payload.purpose !== 'oauth-state') throw new Error('Bad OAuth state.');
+  return payload;
+}
+
 function publicUser(u) {
   if (!u) return null;
   const { passwordHash, resetTokenHash, resetTokenExpiresAt, ...safe } = u;
@@ -66,4 +99,4 @@ async function seedWelcome(userId) {
   await prisma.user.update({ where: { id: userId }, data: { seeded: true } });
 }
 
-module.exports = { signToken, verifyToken, publicUser, todayStr, seedWelcome };
+module.exports = { signToken, verifyToken, signOAuthState, verifyOAuthState, publicUser, todayStr, seedWelcome };

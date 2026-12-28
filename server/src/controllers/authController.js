@@ -3,7 +3,7 @@
 //  * Login with Google OR email+password (password set in Settings)
 const bcrypt = require('bcryptjs');
 const prisma = require('../config/db');
-const { signToken, verifyToken, publicUser, seedWelcome } = require('../utils/helpers');
+const { signToken, signOAuthState, verifyOAuthState, publicUser, seedWelcome } = require('../utils/helpers');
 
 const baseUrl = (req) => (process.env.APP_BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
 const googleConfigured = () => Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
@@ -17,7 +17,7 @@ exports.googleStart = (req, res) => {
   if (!googleConfigured()) {
     return res.status(200).send(page('Google login is not set up yet', 'The site owner still needs to add the Google keys in Render Environment. Please try again later.'));
   }
-  const state = signToken({ id: 'oauth-state' }); // short-lived CSRF state (signed)
+  const state = signOAuthState(); // 10-minute signed CSRF state, not a login token
   const params = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID,
     redirect_uri: `${baseUrl(req)}/api/auth/google/callback`,
@@ -34,8 +34,9 @@ exports.googleCallback = async (req, res) => {
   const fail = () => res.redirect(`${baseUrl(req)}/?auth=failed`);
   try {
     const { code, state } = req.query;
-    if (!code || !state) return fail();
-    verifyToken(state); // throws if tampered/expired
+    if (typeof code !== 'string' || typeof state !== 'string') return fail();
+    if (!code || code.length > 512 || !state || state.length > 1024) return fail();
+    verifyOAuthState(state); // throws if tampered/expired/wrong purpose
     const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -55,15 +56,18 @@ exports.googleCallback = async (req, res) => {
     if (!infoRes.ok) return fail();
     const info = await infoRes.json();
     if (!info.email || info.email_verified !== true) return fail();
+    const safeName = String(info.name || info.email.split('@')[0]).slice(0, 60);
+    const safeAvatar = typeof info.picture === 'string' && info.picture.startsWith('https://')
+      ? info.picture.slice(0, 512) : null;
 
     let user = await prisma.user.findFirst({ where: { OR: [{ googleId: info.sub }, { email: info.email }] } });
     if (!user) {
       user = await prisma.user.create({
-        data: { name: info.name || info.email.split('@')[0], email: info.email, googleId: info.sub, avatarUrl: info.picture || null },
+        data: { name: safeName, email: info.email, googleId: info.sub, avatarUrl: safeAvatar },
       });
       await seedWelcome(user.id);
     } else if (!user.googleId) {
-      user = await prisma.user.update({ where: { id: user.id }, data: { googleId: info.sub, avatarUrl: user.avatarUrl || info.picture || null } });
+      user = await prisma.user.update({ where: { id: user.id }, data: { googleId: info.sub, avatarUrl: user.avatarUrl || safeAvatar } });
     }
     res.redirect(`${baseUrl(req)}/auth/callback?token=${signToken(user)}`);
   } catch {
@@ -72,15 +76,18 @@ exports.googleCallback = async (req, res) => {
 };
 
 // POST /api/auth/login — email + password (only if a password was set).
+// One generic error for every failure, and a dummy bcrypt compare when
+// the account does not exist, so responses reveal neither whether an
+// email is registered nor (by timing) whether it has a password.
+const DUMMY_HASH = bcrypt.hashSync('ordexa-dummy-password-for-timing', 10);
 exports.login = async (req, res) => {
   const { email, password } = req.body || {};
   const generic = () => res.status(401).json({ message: 'Invalid email or password.' });
-  if (!email || !password) return generic();
-  if (String(email).length > 254 || String(password).length > 128) return generic();
-  const user = await prisma.user.findUnique({ where: { email: String(email).trim().toLowerCase() } });
-  if (!user || !user.passwordHash) return generic();
-  const ok = await bcrypt.compare(String(password), user.passwordHash);
-  if (!ok) return generic();
+  if (typeof email !== 'string' || typeof password !== 'string') return generic();
+  if (!email || !password || email.length > 254 || password.length > 128) return generic();
+  const user = await prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } });
+  const ok = await bcrypt.compare(password, user?.passwordHash || DUMMY_HASH);
+  if (!user || !user.passwordHash || !ok) return generic();
   res.json({ token: signToken(user), user: publicUser(user) });
 };
 

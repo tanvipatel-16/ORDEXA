@@ -90,8 +90,15 @@ Same as CookedGPT, but a **new** OAuth client for ORDEXA:
 
 | Variable | Where | Purpose |
 |---|---|---|
-| `DATABASE_URL` | Render blueprint (auto) | Postgres connection |
+| `DATABASE_URL` | You set in Render Environment | Postgres connection (Render or Neon — see below) |
 | `JWT_SECRET` | Render blueprint (generated) | Signs login tokens |
 | `APP_BASE_URL` | You set | Public URL, used for Google redirect |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | You set | Google sign-in |
 | `PORT` | Render (auto) | Server port |
+
+## Security & database expiry
+
+- Protections, rate limits, headers and honest limits: [SECURITY.md](SECURITY.md)
+- ⚠️ Render's free Postgres expires ~30 days after creation (27 Dec 2026 →
+  late Jan 2027). Move to free Neon before ~20 Jan 2027:
+  [docs/DATABASE_MIGRATION.md](docs/DATABASE_MIGRATION.md)

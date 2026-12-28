@@ -49,6 +49,23 @@ const intIn = (v, min, max) => {
   return Number.isInteger(n) && n >= min && n <= max ? n : null;
 };
 
+// Notes store simple editor HTML and the client renders it. Notes are
+// private to their owner, but strip anything executable on save anyway
+// (defence in depth with the CSP, which already blocks inline scripts):
+// dangerous tags, event-handler attributes, javascript:/data: URLs.
+function sanitiseNoteHtml(html) {
+  return String(html)
+    .replace(/<(script|style|iframe|object|embed|form|link|meta|base|title|svg|math)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
+    .replace(/<(script|style|iframe|object|embed|form|link|meta|base|title|svg|math|img|video|audio|source)\b[^>]*\/?>/gi, '')
+    .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/\s(href|src|xlink:href|formaction|action)\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))/gi,
+      (m, attr, _q, dq, sq, uq) => {
+        const v = (dq ?? sq ?? uq ?? '').trim().toLowerCase();
+        return /^(https?:|mailto:|#|\/)/.test(v) ? m : '';
+      })
+    .replace(/\sstyle\s*=\s*("[^"]*"|'[^']*')/gi, '');
+}
+
 // GET /api/bootstrap — everything the app needs after login, one call.
 exports.bootstrap = async (req, res) => {
   const [user, tasks, goals, dates, notes] = await Promise.all([
@@ -85,15 +102,17 @@ exports.updateMe = async (req, res) => {
 // POST /api/me/password — set or change password (enables manual login).
 exports.setPassword = async (req, res) => {
   const { currentPassword, newPassword } = req.body || {};
-  if (!newPassword || String(newPassword).length < 8 || String(newPassword).length > 128) {
+  if (typeof newPassword !== 'string' || newPassword.length < 8 || newPassword.length > 128) {
     return res.status(400).json({ message: 'Password must be between 8 and 128 characters.' });
   }
   const user = await prisma.user.findUnique({ where: { id: req.userId } });
+  if (!user) return res.status(401).json({ message: 'Please log in again.' });
   if (user.passwordHash) {
-    const ok = currentPassword && (await bcrypt.compare(String(currentPassword), user.passwordHash));
+    const ok = typeof currentPassword === 'string' && currentPassword.length <= 128
+      && (await bcrypt.compare(currentPassword, user.passwordHash));
     if (!ok) return res.status(401).json({ message: 'Current password is wrong.' });
   }
-  await prisma.user.update({ where: { id: req.userId }, data: { passwordHash: await bcrypt.hash(String(newPassword), 10) } });
+  await prisma.user.update({ where: { id: req.userId }, data: { passwordHash: await bcrypt.hash(newPassword, 10) } });
   res.json({ message: 'Password saved. You can now also log in with email + password.' });
 };
 
@@ -128,6 +147,7 @@ function crud(model, pick) {
       res.status(201).json(row);
     },
     update: async (req, res) => {
+      if (String(req.params.id).length > 64) return res.status(404).json({ message: 'Not found.' });
       const data = pick(req.body || {}, true);
       if (data.__error) return res.status(400).json({ message: data.__error });
       const { count } = await prisma[model].updateMany({ where: { id: req.params.id, userId: req.userId }, data });
@@ -135,6 +155,7 @@ function crud(model, pick) {
       res.json(await prisma[model].findUnique({ where: { id: req.params.id } }));
     },
     remove: async (req, res) => {
+      if (String(req.params.id).length > 64) return res.status(404).json({ message: 'Not found.' });
       const { count } = await prisma[model].deleteMany({ where: { id: req.params.id, userId: req.userId } });
       if (!count) return res.status(404).json({ message: 'Not found.' });
       res.json({ message: 'Deleted.' });
@@ -236,7 +257,7 @@ exports.notes = crud('note', (b) => {
     if (String(b.body).length > 20000) {
       return { __error: 'This note is full (20,000 characters). Start a new note to continue.' };
     }
-    d.body = String(b.body);
+    d.body = sanitiseNoteHtml(b.body);
   }
   if (typeof b.pinned === 'boolean') d.pinned = b.pinned;
   return d;
