@@ -30,6 +30,7 @@ model User {
   seeded              Boolean  @default(false)
   createdAt           DateTime @default(now())
   tasks               Task[]
+  monthlyTasks        MonthlyTask[]
   goals               Goal[]
   importantDates      ImportantDate[]
   notes               Note[]
@@ -85,4 +86,22 @@ model Note {
   pinned    Boolean  @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// Monthly planning is its own list, separate from dated Today/Weekly
+// tasks: a plan for a week of a month (week 1..5), not a due date.
+model MonthlyTask {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  category    String    @default("Personal")
+  priority    String    @default("Low") // High | Medium | Low
+  month       String    // YYYY-MM
+  week        Int       // 1..5
+  isDone      Boolean   @default(false)
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId, month, week])
 }

@@ -7,6 +7,7 @@ import { TodayPage, WeeklyPage, MonthlyPage } from './pages/TaskPages';
 import { YearlyPage, NotesPage } from './pages/YearlyNotes';
 import { CalendarPage, CharactersPage, SettingsPage } from './pages/CalendarCharactersSettings';
 import { PrivacyPage, TermsPage, ContactPage } from './pages/Legal';
+import { checkReminders } from './lib/reminders';
 
 const NAV = [
   ['dashboard', 'Dashboard', '⌂'], ['today', 'Today', '✓'], ['weekly', 'Weekly', '▦'],
@@ -57,6 +58,15 @@ export default function App() {
     }
     refresh();
   }, [refresh, toast]);
+
+  // Reminders: checked every minute while ORDEXA is open (browser
+  // notifications; a closed browser cannot be woken yet).
+  useEffect(() => {
+    if (!data) return undefined;
+    checkReminders(data);
+    const id = setInterval(() => checkReminders(data), 60000);
+    return () => clearInterval(id);
+  }, [data]);
 
   // Browser/mouse Back & Forward move between in-app screens
   // (hash history), instead of leaving the website entirely.
@@ -283,7 +293,8 @@ function Dashboard({ data, go }) {
   const week = weekDays(t);
   const weekTasks = data.tasks.filter((x) => week.includes(x.dueDate));
   const now = new Date();
-  const monthTasks = data.tasks.filter((x) => { const d = parse(x.dueDate); return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth(); });
+  const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const monthTasks = (data.monthlyTasks || []).filter((x) => x.month === monthKey);
   const pct = todays.length ? Math.round((done / todays.length) * 100) : 0;
   const expr = data.user.characterReactions ? expressionFor(pct, todays.length) : 'Calm';
   const cards = [

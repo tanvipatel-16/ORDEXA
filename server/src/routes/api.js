@@ -36,7 +36,7 @@ router.post('/me/password', requireAuth, sensitiveLimiter, wrap(data.setPassword
 router.get('/me/export', requireAuth, sensitiveLimiter, wrap(data.exportData));
 router.delete('/me', requireAuth, sensitiveLimiter, wrap(data.deleteMe));
 
-for (const [path, c] of [['tasks', data.tasks], ['goals', data.goals], ['dates', data.dates], ['notes', data.notes]]) {
+for (const [path, c] of [['tasks', data.tasks], ['monthly-tasks', data.monthlyTasks], ['goals', data.goals], ['dates', data.dates], ['notes', data.notes]]) {
   router.post(`/${path}`, requireAuth, wrap(c.create));
   router.put(`/${path}/:id`, requireAuth, wrap(c.update));
   router.delete(`/${path}/:id`, requireAuth, wrap(c.remove));

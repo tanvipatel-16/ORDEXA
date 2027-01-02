@@ -1,9 +1,10 @@
 // Calendar, Characters, Settings pages.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { api, getToken } from '../api/client';
 import { Character, CHARACTERS, EXPRESSIONS, Toggle, PRIORITY_COLOR, ConfirmDelete } from '../components/ui';
 import { today, toStr, parse, fmtLong, expressionFor, pad } from '../lib/dates';
 import { useTaskActions } from './TaskPages';
+import { enableNotifications, notificationPermission, testNotification } from '../lib/reminders';
 
 export function CalendarPage({ data, refresh, toast }) {
   const { openAdd, modalEl } = useTaskActions(refresh, toast, data.user.character);
@@ -128,6 +129,11 @@ export function CharactersPage({ data, refresh, toast }) {
 export function SettingsPage({ data, refresh, toast, onLogout }) {
   const user = data.user;
   const [name, setName] = useState(user.name);
+  const [editing, setEditing] = useState(null); // 'name' | 'timezone' | 'language' | 'password'
+  const [tz, setTz] = useState(user.timezone);
+  const [lang, setLang] = useState(user.language);
+  const [notifPerm, setNotifPerm] = useState(notificationPermission());
+  useEffect(() => { setName(user.name); setTz(user.timezone); setLang(user.language); }, [user.name, user.timezone, user.language]);
   const [pw, setPw] = useState({ currentPassword: '', newPassword: '' });
   const [deleteText, setDeleteText] = useState('');
   const [confirmAccount, setConfirmAccount] = useState(false);
@@ -173,20 +179,50 @@ export function SettingsPage({ data, refresh, toast, onLogout }) {
               <div><h3>{user.name}</h3><p>{user.email}</p></div>
             </div>
             <div className="field" style={{ marginTop: 22 }}><label>Your name</label>
-              <div style={{ display: 'flex', gap: 10 }}>
-                <input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
-                <button className="btn-soft" onClick={() => update({ name }, 'Name saved.')}>Save</button>
-              </div></div>
+              {editing === 'name' ? (
+                <div style={{ display: 'flex', gap: 10 }}>
+                  <input value={name} maxLength={60} autoFocus onChange={(e) => setName(e.target.value)} />
+                  <button className="btn-soft" onClick={async () => { await update({ name }, 'Name saved.'); setEditing(null); }}>Save</button>
+                  <button className="btn-soft" onClick={() => { setName(user.name); setEditing(null); }}>Cancel</button>
+                </div>
+              ) : (
+                <div className="readonly-row">
+                  <span>{user.name}</span>
+                  <button type="button" className="pencil-btn" aria-label="Edit your name" title="Edit" onClick={() => setEditing('name')}>✎</button>
+                </div>
+              )}</div>
             <div className="kv-grid">
               <div><label>Time zone</label>
-                <select value={user.timezone} onChange={(e) => update({ timezone: e.target.value })}>
-                  <option>India (GMT+5:30)</option><option>UTC</option><option>London (GMT+0)</option>
-                  <option>New York (GMT-5)</option><option>Dubai (GMT+4)</option><option>Singapore (GMT+8)</option>
-                </select></div>
+                {editing === 'timezone' ? (
+                  <div className="edit-stack">
+                    <select value={tz} onChange={(e) => setTz(e.target.value)}>
+                      <option>India (GMT+5:30)</option><option>UTC</option><option>London (GMT+0)</option>
+                      <option>New York (GMT-5)</option><option>Dubai (GMT+4)</option><option>Singapore (GMT+8)</option>
+                    </select>
+                    <span className="edit-actions">
+                      <button className="btn-soft" onClick={async () => { await update({ timezone: tz }, 'Time zone saved.'); setEditing(null); }}>Save</button>
+                      <button className="btn-soft" onClick={() => { setTz(user.timezone); setEditing(null); }}>Cancel</button>
+                    </span>
+                  </div>
+                ) : (
+                  <div className="readonly-row"><span>{user.timezone}</span>
+                    <button type="button" className="pencil-btn" aria-label="Edit time zone" title="Edit" onClick={() => setEditing('timezone')}>✎</button></div>
+                )}</div>
               <div><label>Language</label>
-                <select value={user.language} onChange={(e) => update({ language: e.target.value })}>
-                  <option>English (India)</option><option>English (US)</option><option>Gujarati</option><option>Hindi</option>
-                </select></div>
+                {editing === 'language' ? (
+                  <div className="edit-stack">
+                    <select value={lang} onChange={(e) => setLang(e.target.value)}>
+                      <option>English (India)</option><option>English (US)</option><option>Gujarati</option><option>Hindi</option>
+                    </select>
+                    <span className="edit-actions">
+                      <button className="btn-soft" onClick={async () => { await update({ language: lang }, 'Language saved.'); setEditing(null); }}>Save</button>
+                      <button className="btn-soft" onClick={() => { setLang(user.language); setEditing(null); }}>Cancel</button>
+                    </span>
+                  </div>
+                ) : (
+                  <div className="readonly-row"><span>{user.language}</span>
+                    <button type="button" className="pencil-btn" aria-label="Edit language" title="Edit" onClick={() => setEditing('language')}>✎</button></div>
+                )}</div>
             </div>
           </div>
           <div className="card">
@@ -201,6 +237,30 @@ export function SettingsPage({ data, refresh, toast, onLogout }) {
                 <Toggle on={user[key]} onChange={(v) => update({ [key]: v })} label={title} />
               </div>
             ))}
+            <div className="reminder-note">
+              {notifPerm === 'granted' ? (
+                <>
+                  <p>Browser notifications are <b>on</b> for this browser. Reminders arrive while ORDEXA is open in a tab.</p>
+                  <button type="button" className="btn-soft" onClick={() => { if (!testNotification()) toast('Notification could not be shown.'); }}>
+                    Send a test reminder
+                  </button>
+                </>
+              ) : notifPerm === 'denied' ? (
+                <p>Notifications are <b>blocked</b> for this site in your browser settings. Allow notifications for ORDEXA there, then come back — reminders arrive while ORDEXA is open in a tab.</p>
+              ) : notifPerm === 'unsupported' ? (
+                <p>This browser does not support notifications, so reminders cannot arrive here. Try Chrome on your phone or laptop.</p>
+              ) : (
+                <>
+                  <p>Reminders need your permission to show as browser notifications. They arrive while ORDEXA is open in a tab.</p>
+                  <button type="button" className="btn-black" onClick={async () => {
+                    const perm = await enableNotifications();
+                    setNotifPerm(perm);
+                    if (perm === 'granted') { testNotification(); toast('Reminders are on for this browser.'); }
+                    else if (perm === 'denied') toast('Notifications were blocked. You can allow them in browser settings.');
+                  }}>Turn on notifications</button>
+                </>
+              )}
+            </div>
           </div>
           <div className="card">
             <h3 className="card-title">{user.hasPassword ? 'Change password' : 'Set a password'}</h3>
@@ -209,15 +269,25 @@ export function SettingsPage({ data, refresh, toast, onLogout }) {
                 ? 'You can log in with Google or with email + password.'
                 : 'You signed up with Google. Set a password if you also want email + password login.'}
             </p>
-            <form onSubmit={savePassword}>
+            {editing !== 'password' ? (
+              <div className="readonly-row">
+                <span>{user.hasPassword ? '••••••••' : 'Not set'}</span>
+                <button type="button" className="pencil-btn" aria-label="Edit password" title="Edit" onClick={() => setEditing('password')}>✎</button>
+              </div>
+            ) : (
+            <form onSubmit={async (e) => { await savePassword(e); setEditing(null); }}>
               {user.hasPassword && (
                 <div className="field"><label>Current password</label>
                   <input type="password" value={pw.currentPassword} maxLength={128} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} required /></div>
               )}
               <div className="field"><label>New password</label>
                 <input type="password" value={pw.newPassword} minLength={8} maxLength={128} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} placeholder="At least 8 characters" required /></div>
-              <button className="btn-black">Save password</button>
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button className="btn-black">Save password</button>
+                <button type="button" className="btn-soft" onClick={() => { setPw({ currentPassword: '', newPassword: '' }); setEditing(null); }}>Cancel</button>
+              </div>
             </form>
+            )}
           </div>
         </div>
         <div className="settings-col">

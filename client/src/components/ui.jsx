@@ -1,5 +1,6 @@
 // Shared UI: logo, character faces, satisfying tick, modal, task row, toggle.
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { shareNative, shareWhatsApp, copyText } from '../lib/share';
 
 export const CHARACTERS = {
   Pebble: { body: '#A8C3B0', cheek: '#F2B8A0', blurb: 'Calm and steady. Pebble keeps you company through the whole day.' },
@@ -86,7 +87,7 @@ export function TaskRow({ task, onToggle, onEdit, onDelete }) {
       <Tick done={task.isDone} onClick={() => onToggle(task)} label={`Tick ${task.title}`} />
       <div className="task-main">
         <div className="task-title"><span className="strike">{task.title}</span></div>
-        <div className="task-meta">{task.category} · {task.timeLabel}</div>
+        <div className="task-meta">{task.category} · {task.timeLabel || `Week ${task.week}`}</div>
       </div>
       <span className="priority-dot" style={{ background: PRIORITY_COLOR[task.priority] }} title={`${task.priority} priority`} />
       <button type="button" className="text-btn" onClick={() => onEdit(task)}>Edit</button>
@@ -164,5 +165,39 @@ export function ConfirmDelete({ character = 'Pebble', title, itemName, busy, onC
         </div>
       </div>
     </Modal>
+  );
+}
+
+// Share button with a small menu: native share sheet (WhatsApp,
+// Instagram and every other app appear there on a phone), WhatsApp
+// directly, or copy the text.
+export function ShareButton({ title, text, toast, label = 'Share', className = 'btn-soft' }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDoc = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, [open ]);
+  const body = typeof text === 'function' ? text() : text;
+  return (
+    <span className="share-wrap" ref={ref}>
+      <button type="button" className={className} aria-haspopup="menu" aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}>↗ {label}</button>
+      {open && (
+        <span className="share-menu" role="menu">
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); shareNative(title, body, toast); }}>
+            Share… <span>WhatsApp, Instagram, more</span>
+          </button>
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); shareWhatsApp(body); }}>
+            WhatsApp
+          </button>
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); copyText(body, toast); }}>
+            Copy text
+          </button>
+        </span>
+      )}
+    </span>
   );
 }

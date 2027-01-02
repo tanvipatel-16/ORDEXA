@@ -68,15 +68,16 @@ function sanitiseNoteHtml(html) {
 
 // GET /api/bootstrap — everything the app needs after login, one call.
 exports.bootstrap = async (req, res) => {
-  const [user, tasks, goals, dates, notes] = await Promise.all([
+  const [user, tasks, monthlyTasks, goals, dates, notes] = await Promise.all([
     prisma.user.findUnique({ where: { id: req.userId } }),
     prisma.task.findMany({ where: { userId: req.userId }, orderBy: [{ dueDate: 'asc' }, { createdAt: 'asc' }] }),
+    prisma.monthlyTask.findMany({ where: { userId: req.userId }, orderBy: [{ month: 'asc' }, { week: 'asc' }, { createdAt: 'asc' }] }),
     prisma.goal.findMany({ where: { userId: req.userId }, orderBy: { createdAt: 'asc' } }),
     prisma.importantDate.findMany({ where: { userId: req.userId }, orderBy: { createdAt: 'asc' } }),
     prisma.note.findMany({ where: { userId: req.userId }, orderBy: [{ pinned: 'desc' }, { updatedAt: 'desc' }] }),
   ]);
   if (!user) return res.status(401).json({ message: 'Please log in again.' });
-  res.json({ user: publicUser(user), tasks, goals, dates, notes });
+  res.json({ user: publicUser(user), tasks, monthlyTasks, goals, dates, notes });
 };
 
 // PUT /api/me — profile + settings (whitelisted fields only).
@@ -118,15 +119,16 @@ exports.setPassword = async (req, res) => {
 
 // GET /api/me/export — download everything as JSON.
 exports.exportData = async (req, res) => {
-  const [user, tasks, goals, dates, notes] = await Promise.all([
+  const [user, tasks, monthlyTasks, goals, dates, notes] = await Promise.all([
     prisma.user.findUnique({ where: { id: req.userId } }),
     prisma.task.findMany({ where: { userId: req.userId } }),
+    prisma.monthlyTask.findMany({ where: { userId: req.userId } }),
     prisma.goal.findMany({ where: { userId: req.userId } }),
     prisma.importantDate.findMany({ where: { userId: req.userId } }),
     prisma.note.findMany({ where: { userId: req.userId } }),
   ]);
   res.setHeader('Content-Disposition', 'attachment; filename="ordexa-export.json"');
-  res.json({ exportedAt: new Date().toISOString(), user: publicUser(user), tasks, goals, importantDates: dates, notes });
+  res.json({ exportedAt: new Date().toISOString(), user: publicUser(user), tasks, monthlyTasks, goals, importantDates: dates, notes });
 };
 
 // DELETE /api/me — delete account and ALL data (cascade).
@@ -260,5 +262,30 @@ exports.notes = crud('note', (b) => {
     d.body = sanitiseNoteHtml(b.body);
   }
   if (typeof b.pinned === 'boolean') d.pinned = b.pinned;
+  return d;
+});
+
+exports.monthlyTasks = crud('monthlyTask', (b, partial) => {
+  const d = {};
+  if (!partial || b.title !== undefined) {
+    const err = tooLong(b.title, 120, 'Task title');
+    if (err) return { __error: err };
+    d.title = clean(b.title);
+    if (!d.title) return { __error: 'Task title is required.' };
+  }
+  if (!partial || b.month !== undefined) {
+    d.month = clean(b.month);
+    const m = /^(\d{4})-(\d{2})$/.exec(d.month);
+    if (!m || Number(m[1]) < 2000 || Number(m[1]) > 2100 || Number(m[2]) < 1 || Number(m[2]) > 12) {
+      return { __error: 'Pick a real month between 2000 and 2100.' };
+    }
+  }
+  if (!partial || b.week !== undefined) {
+    d.week = intIn(b.week, 1, 5);
+    if (d.week === null) return { __error: 'Week must be between 1 and 5.' };
+  }
+  if (b.category !== undefined) d.category = TASK_CATEGORIES.includes(b.category) ? b.category : 'Personal';
+  if (b.priority !== undefined) d.priority = priority(b.priority);
+  if (typeof b.isDone === 'boolean') { d.isDone = b.isDone; d.completedAt = b.isDone ? new Date() : null; }
   return d;
 });

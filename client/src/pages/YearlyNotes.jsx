@@ -1,7 +1,8 @@
 // Yearly goals + important dates, and Notes with editor toolbar.
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
-import { Modal, ProgressBar, PRIORITY_COLOR, ConfirmDelete } from '../components/ui';
+import { Modal, ProgressBar, PRIORITY_COLOR, ConfirmDelete, ShareButton } from '../components/ui';
+import { listText } from '../lib/share';
 import { validDateStr } from './TaskPages';
 
 const GOAL_COLORS = ['#8B7BB8', '#5F8A72', '#E0A899', '#7FA8C9', '#D8A84E'];
@@ -31,7 +32,16 @@ export function YearlyPage({ data, refresh, toast }) {
     <>
       <div className="page-head">
         <div><h1>Yearly</h1><div className="page-sub">Goals and important dates for the year ahead</div></div>
-        <button className="btn-black" onClick={() => setGoalModal({})}>Add goal</button>
+        <div className="page-head-actions">
+          <ShareButton title="Yearly list" toast={toast} text={() => listText('Yearly · goals and important dates', [
+            ...data.goals.map((g) => `◎ ${g.title} — ${g.current} of ${g.target} ${g.unit}${g.dueLabel ? ` (${g.dueLabel})` : ''}`),
+            ...data.dates.map((d) => `• ${d.title} — ${d.dateLabel}`),
+          ].length ? [
+            ...data.goals.map((g) => `◎ ${g.title} — ${g.current} of ${g.target} ${g.unit}${g.dueLabel ? ` (${g.dueLabel})` : ''}`),
+            ...data.dates.map((d) => `• ${d.title} — ${d.dateLabel}`),
+          ] : ['Nothing planned yet.'])} />
+          <button className="btn-black" onClick={() => setGoalModal({})}>Add goal</button>
+        </div>
       </div>
       <div className="goal-grid">
         {data.goals.map((g) => {
@@ -182,7 +192,18 @@ function DateModal({ onClose, refresh, toast }) {
   );
 }
 
-const stripHtml = (html) => { const d = document.createElement('div'); d.innerHTML = html || ''; return d.textContent || ''; };
+// Block boundaries become spaces, so lines typed one under another
+// preview as "SQL HTML/CSS …", never "SQLHTML/CSS…".
+const stripHtml = (html) => {
+  const d = document.createElement('div');
+  d.innerHTML = String(html || '').replace(/<br\s*\/?>/gi, ' ').replace(/<\/(div|p|li|h[1-6])>/gi, ' ');
+  return (d.textContent || '').replace(/\s+/g, ' ').trim();
+};
+const notePreview = (html) => {
+  const words = stripHtml(html).split(' ').filter(Boolean);
+  if (!words.length) return 'Empty note';
+  return words.slice(0, 2).join(' ') + (words.length > 2 ? ' …' : '');
+};
 
 export function NotesPage({ data, refresh, toast }) {
   const [query, setQuery] = useState('');
@@ -227,7 +248,11 @@ export function NotesPage({ data, refresh, toast }) {
     <>
       <div className="page-head">
         <div><h1>Notes</h1><div className="page-sub">{data.notes.length} notes · Saved automatically</div></div>
-        <button className="btn-black" onClick={newNote}>New note</button>
+        <div className="page-head-actions">
+          <ShareButton title="Notes list" toast={toast} label="Share list"
+            text={() => listText('My notes', data.notes.length ? data.notes.map((n) => `• ${n.title}`) : ['No notes yet.'])} />
+          <button className="btn-black" onClick={newNote}>New note</button>
+        </div>
       </div>
       <div className="notes-grid">
         <div className="card">
@@ -236,7 +261,7 @@ export function NotesPage({ data, refresh, toast }) {
           {filtered.map((n) => (
             <button key={n.id} type="button" className={`note-item ${active?.id === n.id ? 'active' : ''}`} onClick={() => setActiveId(n.id)}>
               <b>{n.pinned ? '📌 ' : ''}{n.title}</b>
-              <span>{stripHtml(n.body) || 'Empty note'}</span>
+              <span>{notePreview(n.body)}</span>
             </button>
           ))}
         </div>
@@ -250,6 +275,8 @@ export function NotesPage({ data, refresh, toast }) {
                 <button type="button" onClick={() => cmd('insertUnorderedList')}>List</button>
                 <button type="button" onClick={() => { document.execCommand('insertText', false, '☐ '); queueSave({ body: bodyRef.current.innerHTML }); }}>Checklist</button>
                 <span style={{ flex: 1 }} />
+                <ShareButton title={active.title} toast={toast} className="text-btn"
+                  text={() => `${active.title}\n${stripHtml(active.body)}`} />
                 <button type="button" onClick={() => queueSave({ pinned: !active.pinned })}>{active.pinned ? 'Unpin' : 'Pin'}</button>
                 <button type="button" onClick={() => setConfirmNote(true)}>Delete</button>
               </div>
