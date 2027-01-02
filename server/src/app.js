@@ -15,8 +15,10 @@ const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.REND
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
 
-// Security headers. CSP is tuned for this app: React bundle + inline styles
-// (React style props), Google profile photos, same-origin API. Google login
+// Security headers. CSP is tuned for this app: React bundle, external
+// styles only (no inline styles anywhere), Google profile photos,
+// same-origin API. The one inline block is JSON-LD data, allowed by its
+// sha256 hash. Google login
 // is a top-level redirect, which CSP does not block. Inline scripts and
 // event handlers are blocked, which also neutralises any HTML that ever
 // sneaks into a note.
@@ -25,9 +27,10 @@ app.use(helmet({
     useDefaults: false, // exact directives below, nothing implicit
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'"],
+      scriptSrc: ["'self'", "'sha256-OjjT8KJrjF7WzFhrT8IPQUqesuxsp/1J2TSeOnfM6m0='"], // hash = JSON-LD block
       scriptSrcAttr: ["'none'"], // no inline event handlers, ever
-      styleSrc: ["'self'", "'unsafe-inline'"], // React inline style props
+      styleSrc: ["'self'"],
+      styleSrcAttr: ["'none'"], // no inline style attributes
       imgSrc: ["'self'", 'data:', 'https://*.googleusercontent.com'], // Google avatar
       connectSrc: ["'self'"],
       fontSrc: ["'self'", 'data:'],
@@ -89,6 +92,13 @@ app.get('/og-image.jpg', (req, res) => {
   res.type('image/jpeg').set('Cache-Control', 'public, max-age=86400').send(ogImage);
 });
 
+// Favicon file for browsers/tools that ask for /favicon.ico directly
+// (the page itself uses an inline SVG icon).
+const FAVICON_SVG = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='#5F8A72'/><circle cx='32' cy='32' r='10' fill='#F5F1EA'/></svg>";
+app.get(['/favicon.ico', '/favicon.svg'], (req, res) => {
+  res.type('image/svg+xml').set('Cache-Control', 'public, max-age=86400').send(FAVICON_SVG);
+});
+
 const dist = path.join(__dirname, '..', '..', 'client', 'dist');
 app.use(express.static(dist, {
   setHeaders(res, filePath) {
@@ -100,10 +110,25 @@ app.use(express.static(dist, {
     }
   },
 }));
+// Unique <title> per public page, present in the first HTML (not only
+// after React loads), so tabs, crawlers and audits see distinct titles.
+const PAGE_TITLES = {
+  '/': 'ORDEXA — Everything in its place',
+  '/contact': 'Contact — ORDEXA',
+  '/privacy': 'Privacy Policy — ORDEXA',
+  '/terms': 'Terms and Conditions — ORDEXA',
+};
 app.get('*', (req, res) => {
   if (req.path.startsWith('/api/')) return res.status(404).json({ message: 'Not found.' });
-  res.sendFile(path.join(dist, 'index.html'), (err) => {
+  const title = PAGE_TITLES[req.path];
+  if (!title) return res.sendFile(path.join(dist, 'index.html'), (err) => {
     if (err) res.status(200).send('ORDEXA API is running. Build the client to see the app.');
+  });
+  // eslint-disable-next-line global-require
+  require('fs').readFile(path.join(dist, 'index.html'), 'utf8', (err, html) => {
+    if (err) return res.status(200).send('ORDEXA API is running. Build the client to see the app.');
+    res.type('html').set('Cache-Control', 'no-cache')
+      .send(html.replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`));
   });
 });
 

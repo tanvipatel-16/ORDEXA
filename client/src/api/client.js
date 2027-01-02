@@ -1,7 +1,9 @@
 // API helper — adds the JWT token to every request.
 const KEY = 'ordexa_token';
-export const getToken = () => localStorage.getItem(KEY);
-export const setToken = (t) => (t ? localStorage.setItem(KEY, t) : localStorage.removeItem(KEY));
+export const getToken = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
+export const setToken = (t) => {
+  try { if (t) localStorage.setItem(KEY, t); else localStorage.removeItem(KEY); } catch { /* storage blocked */ }
+};
 
 export async function api(path, options = {}) {
   const res = await fetch(`/api${path}`, {

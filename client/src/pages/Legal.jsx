@@ -10,8 +10,8 @@ function LegalShell({ title, intro, children }) {
   return (
     <div className="landing legal-page">
       <header className="landing-nav">
-        <a href="/" aria-label="ORDEXA home" style={{ textDecoration: 'none' }}><Logo /></a>
-        <a className="btn-soft" href="/" style={{ textDecoration: 'none' }}>Back to ORDEXA</a>
+        <a href="/" aria-label="ORDEXA home" className="no-underline tap-link"><Logo /></a>
+        <a className="btn-soft no-underline" href="/">Back to ORDEXA</a>
       </header>
       <main className="legal-main">
         <div className="eyebrow">ORDEXA</div>

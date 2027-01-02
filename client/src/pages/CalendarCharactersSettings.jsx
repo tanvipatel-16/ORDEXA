@@ -44,7 +44,7 @@ export function CalendarPage({ data, refresh, toast }) {
                   onClick={() => setSelected(c.str)}>
                   <span>{c.day}</span>
                   <span className="cal-dots">
-                    {dayTasks.slice(0, 4).map((t) => <span key={t.id} className="priority-dot" style={{ background: PRIORITY_COLOR[t.priority], width: 7, height: 7 }} />)}
+                    {dayTasks.slice(0, 4).map((t) => <span key={t.id} className={`priority-dot priority-dot-sm priority-${t.priority.toLowerCase()}`} />)}
                   </span>
                 </button>
               );
@@ -52,26 +52,26 @@ export function CalendarPage({ data, refresh, toast }) {
           </div>
         </div>
         <div className="card">
-          <div style={{ color: 'var(--sage)', fontWeight: 700, fontSize: 13.5 }}>
+          <div className="cal-selected-label">
             {parse(selected).toLocaleDateString('en-IN', { weekday: 'long' })}
           </div>
-          <h3 style={{ fontSize: 22, fontWeight: 800, margin: '4px 0 10px' }}>
+          <h3 className="cal-selected-title">
             {parse(selected).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' })}
           </h3>
           {selectedTasks.length === 0 && <div className="empty">Nothing marked this day.</div>}
           {selectedTasks.map((t) => (
             <div className="cal-task" key={t.id}>
-              <span className="priority-dot" style={{ background: PRIORITY_COLOR[t.priority], marginTop: 7 }} />
-              <div><b style={t.isDone ? { textDecoration: 'line-through', color: 'var(--muted)' } : {}}>{t.title}</b>
+              <span className={`priority-dot priority-dot-mt priority-${t.priority.toLowerCase()}`} />
+              <div><b className={t.isDone ? 'done-title' : undefined}>{t.title}</b>
                 <span>{t.timeLabel} · {t.category}</span></div>
             </div>
           ))}
-          <button className="btn-black" style={{ width: '100%', marginTop: 18, borderRadius: 14 }} onClick={() => openAdd(selected)}>
+          <button className="btn-black btn-block" onClick={() => openAdd(selected)}>
             Add to {parse(selected).getDate()} {parse(selected).toLocaleDateString('en-IN', { month: 'long' })}
           </button>
-          <div className="section-label" style={{ marginTop: 22 }}>Priority</div>
+          <div className="section-label section-label-mt">Priority</div>
           <div className="legend">
-            {['High', 'Medium', 'Low'].map((p) => <span key={p}><span className="priority-dot" style={{ background: PRIORITY_COLOR[p] }} />{p === 'Medium' ? 'Moderate' : p}</span>)}
+            {['High', 'Medium', 'Low'].map((p) => <span key={p}><span className={`priority-dot priority-${p.toLowerCase()}`} />{p === 'Medium' ? 'Moderate' : p}</span>)}
           </div>
         </div>
       </div>
@@ -101,10 +101,10 @@ export function CharactersPage({ data, refresh, toast }) {
           <h3>{data.user.character}</h3>
           <p>{current.blurb}</p>
           <div className="current-badge">Your current character</div>
-          <p style={{ fontSize: 13, marginTop: 12 }}>Expression follows your daily progress — right now: <b>{expr}</b> ({pct}% of today done)</p>
+          <p className="char-note">Expression follows your daily progress — right now: <b>{expr}</b> ({pct}% of today done)</p>
         </div>
         <div>
-          <h3 style={{ fontSize: 17, fontWeight: 800, marginBottom: 14 }}>Choose a character</h3>
+          <h3 className="char-heading">Choose a character</h3>
           <div className="char-pick">
             {Object.keys(CHARACTERS).map((name) => (
               <button key={name} type="button" className={`char-option ${data.user.character === name ? 'active' : ''}`} onClick={() => pick(name)}>
@@ -112,7 +112,7 @@ export function CharactersPage({ data, refresh, toast }) {
               </button>
             ))}
           </div>
-          <h3 style={{ fontSize: 17, fontWeight: 800, margin: '26px 0 4px' }}>Expressions</h3>
+          <h3 className="char-heading char-heading-mt">Expressions</h3>
           <div className="expr-row">
             {EXPRESSIONS.map((e) => (
               <div key={e} className={`expr-item ${expr === e ? 'active' : ''}`}>
@@ -178,10 +178,10 @@ export function SettingsPage({ data, refresh, toast, onLogout }) {
               <span className="avatar">{user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : initials}</span>
               <div><h3>{user.name}</h3><p>{user.email}</p></div>
             </div>
-            <div className="field" style={{ marginTop: 22 }}><label>Your name</label>
+            <div className="field field-mt"><label htmlFor="settings-name">Your name</label>
               {editing === 'name' ? (
-                <div style={{ display: 'flex', gap: 10 }}>
-                  <input value={name} maxLength={60} autoFocus onChange={(e) => setName(e.target.value)} />
+                <div className="row-gap">
+                  <input id="settings-name" value={name} maxLength={60} autoFocus onChange={(e) => setName(e.target.value)} />
                   <button className="btn-soft" onClick={async () => { await update({ name }, 'Name saved.'); setEditing(null); }}>Save</button>
                   <button className="btn-soft" onClick={() => { setName(user.name); setEditing(null); }}>Cancel</button>
                 </div>
@@ -192,10 +192,10 @@ export function SettingsPage({ data, refresh, toast, onLogout }) {
                 </div>
               )}</div>
             <div className="kv-grid">
-              <div><label>Time zone</label>
+              <div><label htmlFor="settings-timezone">Time zone</label>
                 {editing === 'timezone' ? (
                   <div className="edit-stack">
-                    <select value={tz} onChange={(e) => setTz(e.target.value)}>
+                    <select id="settings-timezone" value={tz} onChange={(e) => setTz(e.target.value)}>
                       <option>India (GMT+5:30)</option><option>UTC</option><option>London (GMT+0)</option>
                       <option>New York (GMT-5)</option><option>Dubai (GMT+4)</option><option>Singapore (GMT+8)</option>
                     </select>
@@ -208,10 +208,10 @@ export function SettingsPage({ data, refresh, toast, onLogout }) {
                   <div className="readonly-row"><span>{user.timezone}</span>
                     <button type="button" className="pencil-btn" aria-label="Edit time zone" title="Edit" onClick={() => setEditing('timezone')}>✎</button></div>
                 )}</div>
-              <div><label>Language</label>
+              <div><label htmlFor="settings-language">Language</label>
                 {editing === 'language' ? (
                   <div className="edit-stack">
-                    <select value={lang} onChange={(e) => setLang(e.target.value)}>
+                    <select id="settings-language" value={lang} onChange={(e) => setLang(e.target.value)}>
                       <option>English (India)</option><option>English (US)</option><option>Gujarati</option><option>Hindi</option>
                     </select>
                     <span className="edit-actions">
@@ -264,7 +264,7 @@ export function SettingsPage({ data, refresh, toast, onLogout }) {
           </div>
           <div className="card">
             <h3 className="card-title">{user.hasPassword ? 'Change password' : 'Set a password'}</h3>
-            <p style={{ color: 'var(--muted)', fontSize: 13.5, lineHeight: 1.55 }}>
+            <p className="muted-para">
               {user.hasPassword
                 ? 'You can log in with Google or with email + password.'
                 : 'You signed up with Google. Set a password if you also want email + password login.'}
@@ -277,12 +277,12 @@ export function SettingsPage({ data, refresh, toast, onLogout }) {
             ) : (
             <form onSubmit={async (e) => { await savePassword(e); setEditing(null); }}>
               {user.hasPassword && (
-                <div className="field"><label>Current password</label>
-                  <input type="password" value={pw.currentPassword} maxLength={128} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} required /></div>
+                <div className="field"><label htmlFor="current-password">Current password</label>
+                  <input id="current-password" type="password" autoComplete="current-password" value={pw.currentPassword} maxLength={128} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} required /></div>
               )}
-              <div className="field"><label>New password</label>
-                <input type="password" value={pw.newPassword} minLength={8} maxLength={128} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} placeholder="At least 8 characters" required /></div>
-              <div style={{ display: 'flex', gap: 10 }}>
+              <div className="field"><label htmlFor="new-password">New password</label>
+                <input id="new-password" type="password" autoComplete="new-password" value={pw.newPassword} minLength={8} maxLength={128} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} placeholder="At least 8 characters" required /></div>
+              <div className="row-gap">
                 <button className="btn-black">Save password</button>
                 <button type="button" className="btn-soft" onClick={() => { setPw({ currentPassword: '', newPassword: '' }); setEditing(null); }}>Cancel</button>
               </div>
@@ -306,19 +306,19 @@ export function SettingsPage({ data, refresh, toast, onLogout }) {
             <h3 className="card-title">Appearance</h3>
             <div className="appearance-row">
               {['Light', 'Warm', 'Dark'].map((a) => (
-                <button key={a} type="button" className={user.appearance === a ? 'active' : ''} onClick={() => update({ appearance: a })}>{a}</button>
+                <button key={a} type="button" aria-pressed={user.appearance === a} className={user.appearance === a ? 'active' : ''} onClick={() => update({ appearance: a })}>{a}</button>
               ))}
             </div>
           </div>
           <div className="card">
             <h3 className="card-title">Your data</h3>
-            <p style={{ color: 'var(--muted)', fontSize: 13.5, lineHeight: 1.55 }}>Export everything as a file, or delete your account.</p>
+            <p className="muted-para">Export everything as a file, or delete your account.</p>
             <div className="data-btns">
               <button className="btn-soft" onClick={exportData}>Export data</button>
             </div>
-            <div className="field" style={{ marginTop: 20 }}>
-              <label>Type DELETE to delete your account forever</label>
-              <input value={deleteText} maxLength={10} onChange={(e) => setDeleteText(e.target.value)} placeholder="DELETE" />
+            <div className="field field-mt-sm">
+              <label htmlFor="delete-confirm">Type DELETE to delete your account forever</label>
+              <input id="delete-confirm" value={deleteText} maxLength={10} onChange={(e) => setDeleteText(e.target.value)} placeholder="DELETE" />
             </div>
             <button className="btn-danger-soft" onClick={() => setConfirmAccount(true)} disabled={deleteText !== 'DELETE'}>Delete account</button>
           </div>

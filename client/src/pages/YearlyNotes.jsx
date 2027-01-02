@@ -62,9 +62,9 @@ export function YearlyPage({ data, refresh, toast }) {
               <ProgressBar pct={pct} color={g.color} />
               <div className="goal-foot"><span>{g.current} of {g.target} {g.unit}</span><b>{pct}%</b></div>
               <div className="goal-actions">
-                <button className="btn-soft" style={{ padding: '8px 16px' }} onClick={() => bump(g, -1)} aria-label="One less">−</button>
-                <button className="btn-soft" style={{ padding: '8px 16px' }} onClick={() => bump(g, 1)} aria-label="One more">+1</button>
-                <span style={{ flex: 1 }} />
+                <button className="btn-soft btn-compact" onClick={() => bump(g, -1)} aria-label="One less">−</button>
+                <button className="btn-soft btn-compact" onClick={() => bump(g, 1)} aria-label="One more">+1</button>
+                <span className="flex-1" />
                 <button className="text-btn" onClick={() => setGoalModal(g)}>Edit</button>
                 <button className="text-btn muted-btn" onClick={() => remove('goals', g.id, 'Goal', g.title)}>Delete</button>
               </div>
@@ -73,8 +73,8 @@ export function YearlyPage({ data, refresh, toast }) {
         })}
         {yearGoals.length === 0 && <div className="card empty">No goals for {year}.</div>}
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-        <div className="section-label" style={{ margin: 0 }}>Important dates by quarter</div>
+      <div className="row-between">
+        <div className="section-label section-label-m0">Important dates by quarter</div>
         <button className="btn-soft" onClick={() => setDateModal({})}>Add date</button>
       </div>
       <div className="quarter-grid">
@@ -83,12 +83,12 @@ export function YearlyPage({ data, refresh, toast }) {
             <h3>{q}</h3><div className="q-range">{range}</div>
             {yearDates.filter((d) => d.quarter === i + 1).map((d) => (
               <div className="date-item" key={d.id}>
-                <span className="priority-dot" style={{ background: PRIORITY_COLOR[d.priority] }} />
+                <span className={`priority-dot priority-${d.priority.toLowerCase()}`} />
                 <div><b>{d.title}</b><span>{d.dateLabel}</span></div>
                 <button className="text-btn muted-btn" onClick={() => remove('dates', d.id, 'Date', d.title)}>Delete</button>
               </div>
             ))}
-            {yearDates.filter((d) => d.quarter === i + 1).length === 0 && <div className="empty" style={{ padding: '10px 0' }}>Nothing marked.</div>}
+            {yearDates.filter((d) => d.quarter === i + 1).length === 0 && <div className="empty empty-compact-sm">Nothing marked.</div>}
           </div>
         ))}
       </div>
@@ -137,23 +137,24 @@ function GoalModal({ goal, onClose, refresh, toast }) {
   return (
     <Modal title={goal ? 'Edit goal' : 'Add goal'} onClose={onClose}>
       <form onSubmit={save}>
-        <div className="field"><label>Goal</label><input value={f.title} maxLength={120} onChange={(e) => set('title', e.target.value)} placeholder="Read 24 books" required autoFocus /></div>
+        <div className="field"><label htmlFor="goal-title">Goal</label><input id="goal-title" value={f.title} maxLength={120} onChange={(e) => set('title', e.target.value)} placeholder="Read 24 books" required autoFocus /></div>
         <div className="form-row">
-          <div className="field"><label>Category</label><input value={f.category} maxLength={40} onChange={(e) => set('category', e.target.value)} /></div>
-          <div className="field"><label>Due date <span className="field-hint">(optional)</span></label>
-            <input type="date" value={f.dueDate} min="2000-01-01" max="2100-12-31" onChange={(e) => set('dueDate', e.target.value)} /></div>
+          <div className="field"><label htmlFor="goal-category">Category</label><input id="goal-category" value={f.category} maxLength={40} onChange={(e) => set('category', e.target.value)} /></div>
+          <div className="field"><label htmlFor="goal-due">Due date <span className="field-hint">(optional)</span></label>
+            <input id="goal-due" type="date" value={f.dueDate} min="2000-01-01" max="2100-12-31" onChange={(e) => set('dueDate', e.target.value)} /></div>
         </div>
         <div className="form-row">
-          <div className="field"><label>Done so far</label><input type="number" min="0" max="1000000" step="1" value={f.current} onChange={(e) => set('current', e.target.value)} /></div>
-          <div className="field"><label>Target</label><input type="number" min="1" max="1000000" step="1" value={f.target} onChange={(e) => set('target', e.target.value)} /></div>
+          <div className="field"><label htmlFor="goal-current">Done so far</label><input id="goal-current" type="number" min="0" max="1000000" step="1" value={f.current} onChange={(e) => set('current', e.target.value)} /></div>
+          <div className="field"><label htmlFor="goal-target">Target</label><input id="goal-target" type="number" min="1" max="1000000" step="1" value={f.target} onChange={(e) => set('target', e.target.value)} /></div>
         </div>
         <div className="form-row">
-          <div className="field"><label>Unit</label><input value={f.unit} maxLength={30} onChange={(e) => set('unit', e.target.value)} placeholder="books" /></div>
-          <div className="field"><label>Colour</label>
-            <div style={{ display: 'flex', gap: 8, paddingTop: 6 }}>
+          <div className="field"><label htmlFor="goal-unit">Unit</label><input id="goal-unit" value={f.unit} maxLength={30} onChange={(e) => set('unit', e.target.value)} placeholder="books" /></div>
+          <div className="field"><span className="field-label" id="goal-colour-label">Colour</span>
+            <div className="swatch-row" role="group" aria-labelledby="goal-colour-label">
               {GOAL_COLORS.map((c) => (
-                <button type="button" key={c} aria-label={c} onClick={() => set('color', c)}
-                  style={{ width: 30, height: 30, borderRadius: '50%', background: c, border: f.color === c ? '3px solid var(--ink)' : '3px solid transparent' }} />
+                <button type="button" key={c} aria-label={`Colour ${c}`} aria-pressed={f.color === c}
+                  className={`swatch swatch-${GOAL_COLORS.indexOf(c)} ${f.color === c ? 'swatch-selected' : ''}`}
+                  onClick={() => set('color', c)} />
               ))}
             </div></div>
         </div>
@@ -181,14 +182,14 @@ function DateModal({ onClose, refresh, toast }) {
   return (
     <Modal title="Add important date" onClose={onClose}>
       <form onSubmit={save}>
-        <div className="field"><label>Title</label><input value={f.title} maxLength={120} onChange={(e) => set('title', e.target.value)} placeholder="Renew passport" required autoFocus /></div>
-        <div className="field"><label>Date</label>
-          <input type="date" value={f.date} min="2000-01-01" max="2100-12-31" onChange={(e) => set('date', e.target.value)} required /></div>
-        <div className="field"><label>Priority</label>
-          <div className="priority-pick">
+        <div className="field"><label htmlFor="date-title">Title</label><input id="date-title" value={f.title} maxLength={120} onChange={(e) => set('title', e.target.value)} placeholder="Renew passport" required autoFocus /></div>
+        <div className="field"><label htmlFor="date-date">Date</label>
+          <input id="date-date" type="date" value={f.date} min="2000-01-01" max="2100-12-31" onChange={(e) => set('date', e.target.value)} required /></div>
+        <div className="field"><span className="field-label" id="date-priority-label">Priority</span>
+          <div className="priority-pick" role="group" aria-labelledby="date-priority-label">
             {['High', 'Medium', 'Low'].map((p) => (
               <button type="button" key={p} className={f.priority === p ? 'active' : ''} onClick={() => set('priority', p)}>
-                <span className="priority-dot" style={{ background: PRIORITY_COLOR[p] }} />{p}
+                <span className={`priority-dot priority-${p.toLowerCase()}`} />{p}
               </button>
             ))}
           </div></div>
@@ -265,7 +266,7 @@ export function NotesPage({ data, refresh, toast }) {
       </div>
       <div className="notes-grid">
         <div className="card">
-          <input className="note-search" placeholder="Search notes" maxLength={100} value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input className="note-search" aria-label="Search notes" placeholder="Search notes" maxLength={100} value={query} onChange={(e) => setQuery(e.target.value)} />
           {filtered.length === 0 && <div className="empty">No notes found.</div>}
           {filtered.map((n) => (
             <button key={n.id} type="button" className={`note-item ${active?.id === n.id ? 'active' : ''}`} onClick={() => setActiveId(n.id)}>
@@ -283,18 +284,18 @@ export function NotesPage({ data, refresh, toast }) {
                 <button type="button" onClick={() => cmd('underline')}><u>Underline</u></button>
                 <button type="button" onClick={() => cmd('insertUnorderedList')}>List</button>
                 <button type="button" onClick={() => { document.execCommand('insertText', false, '☐ '); queueSave({ body: bodyRef.current.innerHTML }); }}>Checklist</button>
-                <span style={{ flex: 1 }} />
+                <span className="flex-1" />
                 <ShareButton title={active.title} toast={toast} className="text-btn"
                   text={() => `${active.title}\n${stripHtml(active.body)}`} />
                 <button type="button" onClick={() => queueSave({ pinned: !active.pinned })}>{active.pinned ? 'Unpin' : 'Pin'}</button>
                 <button type="button" onClick={() => setConfirmNote(true)}>Delete</button>
               </div>
-              <input className="note-title-input" defaultValue={active.title} key={active.id} maxLength={120}
+              <input className="note-title-input" aria-label="Note title" defaultValue={active.title} key={active.id} maxLength={120}
                 onChange={(e) => queueSave({ title: e.target.value })} placeholder="Note title" />
               <div className="note-edited">
                 Last edited {new Date(active.updatedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
               </div>
-              <div ref={bodyRef} className="note-body" contentEditable suppressContentEditableWarning
+              <div ref={bodyRef} className="note-body" contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label="Note body"
                 onInput={() => queueSave({ body: bodyRef.current.innerHTML })} />
             </>
           ) : (

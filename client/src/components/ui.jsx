@@ -80,6 +80,8 @@ export function Tick({ done, onClick, label }) {
 }
 
 export const PRIORITY_COLOR = { High: '#E05B4B', Medium: '#E8A13C', Low: '#5F9A72' };
+// Priority dot as a class, not an inline style, so CSP stays strict.
+export const priorityClass = (p) => `priority-${String(p || 'Low').toLowerCase()}`;
 
 export function TaskRow({ task, onToggle, onEdit, onDelete }) {
   return (
@@ -89,7 +91,7 @@ export function TaskRow({ task, onToggle, onEdit, onDelete }) {
         <div className="task-title"><span className="strike">{task.title}</span></div>
         <div className="task-meta">{task.category} · {task.timeLabel || `Week ${task.week}`}</div>
       </div>
-      <span className="priority-dot" style={{ background: PRIORITY_COLOR[task.priority] }} title={`${task.priority} priority`} />
+      <span className={`priority-dot ${priorityClass(task.priority)}`} title={`${task.priority} priority`} />
       <button type="button" className="text-btn" onClick={() => onEdit(task)}>Edit</button>
       <button type="button" className="text-btn muted-btn" onClick={() => onDelete(task)}>Delete</button>
     </div>
@@ -132,9 +134,15 @@ export function Toggle({ on, onChange, label }) {
   );
 }
 
+const PROGRESS_COLORS = {
+  '#5F8A72': 'progress-sage', '#8B7BB8': 'progress-violet', '#E0A899': 'progress-peach',
+  '#7FA8C9': 'progress-blue', '#D8A84E': 'progress-gold',
+};
 export function ProgressBar({ pct, color = '#5F8A72' }) {
+  const value = Math.min(100, Math.max(0, Math.round(pct) || 0));
   return (
-    <div className="progress-track"><div className="progress-fill" style={{ width: `${Math.min(100, Math.max(0, pct))}%`, background: color }} /></div>
+    <progress className={`progress-bar ${PROGRESS_COLORS[color] || 'progress-sage'}`}
+      value={value} max="100" aria-label={`${value}% done`} />
   );
 }
 
@@ -157,7 +165,7 @@ export function ConfirmDelete({ character = 'Pebble', title, itemName, busy, onC
           {itemName ? <>Delete <b>“{itemName}”</b>? </> : 'Delete this? '}
           This cannot be undone.
         </p>
-        <div className="modal-actions" style={{ width: '100%' }}>
+        <div className="modal-actions modal-actions-full">
           <button type="button" className="btn-soft" onClick={onCancel} autoFocus>Cancel</button>
           <button type="button" className="btn-danger" onClick={onConfirm} disabled={busy}>
             {busy ? 'Deleting…' : 'Delete'}

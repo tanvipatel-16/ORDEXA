@@ -53,23 +53,23 @@ export function TaskModal({ task, defaultDate, onClose, refresh, toast }) {
   return (
     <Modal title={task ? 'Edit task' : 'Add task'} onClose={onClose}>
       <form onSubmit={save}>
-        <div className="field"><label>Task</label>
-          <input value={form.title} maxLength={120} onChange={(e) => set('title', e.target.value)} placeholder="What needs doing?" required autoFocus /></div>
+        <div className="field"><label htmlFor="task-title">Task</label>
+          <input id="task-title" value={form.title} maxLength={120} onChange={(e) => set('title', e.target.value)} placeholder="What needs doing?" required autoFocus /></div>
         <div className="form-row">
-          <div className="field"><label>Date</label>
-            <input type="date" value={form.dueDate} min="2000-01-01" max="2100-12-31" onChange={(e) => set('dueDate', e.target.value)} required /></div>
-          <div className="field"><label>Time <span className="field-hint">(empty = Anytime)</span></label>
-            <input type="time" value={form.time} onChange={(e) => set('time', e.target.value)} /></div>
+          <div className="field"><label htmlFor="task-date">Date</label>
+            <input id="task-date" type="date" value={form.dueDate} min="2000-01-01" max="2100-12-31" onChange={(e) => set('dueDate', e.target.value)} required /></div>
+          <div className="field"><label htmlFor="task-time">Time <span className="field-hint">(empty = Anytime)</span></label>
+            <input id="task-time" type="time" value={form.time} onChange={(e) => set('time', e.target.value)} /></div>
         </div>
-        <div className="field"><label>Category</label>
-          <select value={form.category} onChange={(e) => set('category', e.target.value)}>
+        <div className="field"><label htmlFor="task-category">Category</label>
+          <select id="task-category" value={form.category} onChange={(e) => set('category', e.target.value)}>
             {['Personal', 'Work', 'Health', 'Errands', 'Home', 'Study', 'Finance'].map((c) => <option key={c}>{c}</option>)}
           </select></div>
-        <div className="field"><label>Priority</label>
-          <div className="priority-pick">
+        <div className="field"><span className="field-label" id="task-priority-label">Priority</span>
+          <div className="priority-pick" role="group" aria-labelledby="task-priority-label">
             {['High', 'Medium', 'Low'].map((p) => (
-              <button type="button" key={p} className={form.priority === p ? 'active' : ''} onClick={() => set('priority', p)}>
-                <span className="priority-dot" style={{ background: PRIORITY_COLOR[p] }} />{p}
+              <button type="button" key={p} aria-pressed={form.priority === p} className={form.priority === p ? 'active' : ''} onClick={() => set('priority', p)}>
+                <span className={`priority-dot priority-${p.toLowerCase()}`} />{p}
               </button>
             ))}
           </div></div>
@@ -150,14 +150,14 @@ export function TodayPage({ data, refresh, toast }) {
           <div className="section-label">Pending · {pending.length}</div>
           {pending.length === 0 && <div className="empty">Nothing pending. Rest easy. 🌿</div>}
           {pending.map((task) => <TaskRow key={task.id} task={task} onToggle={toggle} onEdit={openEdit} onDelete={remove} />)}
-          <div className="section-label" style={{ marginTop: 22 }}>Completed · {done.length}</div>
+          <div className="section-label section-label-mt">Completed · {done.length}</div>
           {done.length === 0 && <div className="empty">Tick your first task — that satisfying feeling is waiting.</div>}
           {done.map((task) => <TaskRow key={task.id} task={task} onToggle={toggle} onEdit={openEdit} onDelete={remove} />)}
         </div>
         <div className="card progress-card">
           <h3 className="card-title">{t === today() ? "Today's progress" : 'Day progress'}</h3>
           <ProgressBar pct={pct} />
-          <div style={{ color: 'var(--muted)', fontSize: 13.5, marginTop: 9 }}>{done.length} of {todays.length} tasks done</div>
+          <div className="muted-note">{done.length} of {todays.length} tasks done</div>
           <Character name={data.user.character} expression={expr} size={150} />
           <p className="progress-msg">
             {todays.length === 0 ? 'A calm, empty day. Add one gentle task.'
@@ -189,7 +189,7 @@ export function WeeklyPage({ data, refresh, toast }) {
         <div><h1>Weekly</h1><div className="page-sub">{fmtShort(days[0])} – {fmtShort(days[6])} {parse(days[6]).getFullYear()}{days[6] < t ? ' · past week' : ''}</div></div>
         <div className="page-head-actions">
           <div className="legend">
-            {['High', 'Medium', 'Low'].map((p) => <span key={p}><span className="priority-dot" style={{ background: PRIORITY_COLOR[p] }} />{p}</span>)}
+            {['High', 'Medium', 'Low'].map((p) => <span key={p}><span className={`priority-dot priority-${p.toLowerCase()}`} />{p}</span>)}
           </div>
           <span className="cal-nav">
             <button className="icon-btn" onClick={() => setAnchor(addDays(anchor, -7))} aria-label="Previous week">‹</button>
@@ -219,7 +219,7 @@ export function WeeklyPage({ data, refresh, toast }) {
               {list.map((task) => (
                 <button key={task.id} type="button" className={`chip ${task.isDone ? 'done' : ''}`} onClick={() => openEdit(task)}>
                   {task.title}
-                  <span className="chip-meta">{task.timeLabel}<span className="priority-dot" style={{ background: PRIORITY_COLOR[task.priority] }} /></span>
+                  <span className="chip-meta">{task.timeLabel}<span className={`priority-dot priority-${task.priority.toLowerCase()}`} /></span>
                 </button>
               ))}
               <button type="button" className="text-btn muted-btn" onClick={() => openAdd(d)}>+ Add</button>
@@ -295,14 +295,14 @@ export function MonthlyPage({ data, refresh, toast }) {
           return (
             <div className="month-week" key={w}>
               <div className="month-week-head">
-                <h3>Week {w} <span style={{ color: 'var(--muted)', fontWeight: 500, fontSize: 14 }}>· {from} – {to} {first.toLocaleDateString('en-IN', { month: 'short' })}</span></h3>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                  <span style={{ color: 'var(--muted)', fontSize: 13.5 }}>{done} of {list.length} done</span>
+                <h3>Week {w} <span className="week-range">· {from} – {to} {first.toLocaleDateString('en-IN', { month: 'short' })}</span></h3>
+                <div className="row-center-gap">
+                  <span className="muted-small">{done} of {list.length} done</span>
                   <ProgressBar pct={pct} />
                   <button type="button" className="text-btn" onClick={() => setModal({ week: w })}>+ Add</button>
                 </div>
               </div>
-              {list.length === 0 && <div className="empty" style={{ padding: '12px 0' }}>A quiet week. Nothing planned.</div>}
+              {list.length === 0 && <div className="empty empty-compact">A quiet week. Nothing planned.</div>}
               {list.map((task) => (
                 <TaskRow key={task.id} task={task} onToggle={toggle}
                   onEdit={(t) => setModal({ task: t, week: t.week })} onDelete={setConfirmTask} />
@@ -345,25 +345,25 @@ function MonthlyTaskModal({ task, month, monthLabel, defaultWeek, onClose, refre
   return (
     <Modal title={task ? 'Edit monthly task' : 'Add monthly task'} onClose={onClose}>
       <form onSubmit={save}>
-        <div className="field"><label>Task</label>
-          <input value={form.title} maxLength={120} onChange={(e) => set('title', e.target.value)} placeholder="What should this month hold?" required autoFocus /></div>
+        <div className="field"><label htmlFor="monthly-title">Task</label>
+          <input id="monthly-title" value={form.title} maxLength={120} onChange={(e) => set('title', e.target.value)} placeholder="What should this month hold?" required autoFocus /></div>
         <div className="form-row">
-          <div className="field"><label>Month</label>
-            <input value={monthLabel} readOnly aria-readonly="true" /></div>
-          <div className="field"><label>Week</label>
-            <select value={form.week} onChange={(e) => set('week', e.target.value)}>
+          <div className="field"><label htmlFor="monthly-month">Month</label>
+            <input id="monthly-month" value={monthLabel} readOnly aria-readonly="true" /></div>
+          <div className="field"><label htmlFor="monthly-week">Week</label>
+            <select id="monthly-week" value={form.week} onChange={(e) => set('week', e.target.value)}>
               {[1, 2, 3, 4, 5].map((w) => <option key={w} value={w}>Week {w}</option>)}
             </select></div>
         </div>
-        <div className="field"><label>Category</label>
-          <select value={form.category} onChange={(e) => set('category', e.target.value)}>
+        <div className="field"><label htmlFor="monthly-category">Category</label>
+          <select id="monthly-category" value={form.category} onChange={(e) => set('category', e.target.value)}>
             {['Personal', 'Work', 'Health', 'Errands', 'Home', 'Study', 'Finance'].map((c) => <option key={c}>{c}</option>)}
           </select></div>
-        <div className="field"><label>Priority</label>
-          <div className="priority-pick">
+        <div className="field"><span className="field-label" id="monthly-priority-label">Priority</span>
+          <div className="priority-pick" role="group" aria-labelledby="monthly-priority-label">
             {['High', 'Medium', 'Low'].map((p) => (
               <button type="button" key={p} className={form.priority === p ? 'active' : ''} onClick={() => set('priority', p)}>
-                <span className="priority-dot" style={{ background: PRIORITY_COLOR[p] }} />{p}
+                <span className={`priority-dot priority-${p.toLowerCase()}`} />{p}
               </button>
             ))}
           </div></div>

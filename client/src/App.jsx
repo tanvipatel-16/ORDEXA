@@ -68,6 +68,19 @@ export default function App() {
     return () => clearInterval(id);
   }, [data]);
 
+  // Unique, descriptive title for every screen (tabs, history, audits).
+  useEffect(() => {
+    const titles = {
+      dashboard: 'Dashboard — ORDEXA', today: 'Today — ORDEXA', weekly: 'Weekly — ORDEXA',
+      monthly: 'Monthly — ORDEXA', yearly: 'Yearly — ORDEXA', notes: 'Notes — ORDEXA',
+      calendar: 'Calendar — ORDEXA', characters: 'Characters — ORDEXA', settings: 'Settings — ORDEXA',
+    };
+    document.title = authView === 'signup' ? 'Sign up — ORDEXA'
+      : authView === 'login' ? 'Log in — ORDEXA'
+      : data ? (titles[page] || 'ORDEXA — Everything in its place')
+      : 'ORDEXA — Everything in its place';
+  }, [page, authView, data]);
+
   // Browser/mouse Back & Forward move between in-app screens
   // (hash history), instead of leaving the website entirely.
   useEffect(() => {
@@ -108,7 +121,7 @@ export default function App() {
           <div className="eyebrow">Welcome to ORDEXA</div>
           <h1>Everything in its place,<br />and a little calmer.</h1>
           <p>Organise your tasks, remember what matters and manage everyday productivity, one gentle step at a time.</p>
-          <button className="btn-black" style={{ padding: '16px 44px', fontSize: 16 }} onClick={() => setAuthView('signup')}>Get Started</button>
+          <button className="btn-black btn-hero" onClick={() => setAuthView('signup')}>Get Started</button>
           <div className="landing-char"><Character name="Pebble" expression="Welcoming" size={190} /></div>
         </main>
         <LandingFeatures onStart={() => setAuthView('signup')} />
@@ -123,7 +136,7 @@ export default function App() {
           <AuthCard view={authView} setView={setAuthView} toast={toast}
             onLoggedIn={async () => { setAuthView(null); setLoading(true); await refresh(); }} />
         )}
-        {toastMsg && <div className="toast">{toastMsg}</div>}
+        {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
       </div>
     );
   }
@@ -148,14 +161,14 @@ export default function App() {
         <Logo />
         <nav>
           {NAV.map(([key, label]) => (
-            <button key={key} type="button" className={`nav-item ${page === key ? 'active' : ''}`} onClick={() => go(key)}>
+            <button key={key} type="button" className={`nav-item ${page === key ? 'active' : ''}`} aria-current={page === key ? 'page' : undefined} onClick={() => go(key)}>
               <span className="nav-dot" />{label}
             </button>
           ))}
         </nav>
         <div className="sidebar-user">
           <span className="avatar">{user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : initials}</span>
-          <div style={{ minWidth: 0 }}>
+          <div className="minw-0">
             <div className="u-name">{user.name}</div>
             <div className="u-sub">Personal workspace</div>
           </div>
@@ -190,7 +203,7 @@ export default function App() {
             <button type="button" className="nav-item" onClick={logout}><span className="nav-dot" />Log out</button>
         </MoreSheet>
       )}
-      {toastMsg && <div className="toast">{toastMsg}</div>}
+      {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
     </div>
   );
 }
@@ -226,7 +239,7 @@ function LandingFeatures({ onStart }) {
             <div className="mock-row done"><span className="mock-tick">✓</span><span>Send the invoice</span></div>
             <div className="mock-row"><span className="mock-tick empty" /><span>Reply to the design brief</span></div>
             <div className="mock-row"><span className="mock-tick empty" /><span>Pick up groceries</span></div>
-            <div className="mock-progress"><span style={{ width: '50%' }} /></div>
+            <div className="mock-progress"><span className="w-half" /></div>
           </div>
         </article>
 
@@ -280,7 +293,7 @@ function LandingFeatures({ onStart }) {
         </article>
       </div>
 
-      <button className="btn-black" style={{ padding: '16px 44px', fontSize: 16 }} onClick={onStart}>Get Started</button>
+      <button className="btn-black btn-hero" onClick={onStart}>Get Started</button>
     </section>
   );
 }
@@ -308,7 +321,7 @@ function Dashboard({ data, go }) {
     <>
       <div className="dash-top">
         <div>
-          <h1 style={{ fontSize: 'clamp(28px,4vw,38px)', fontWeight: 800 }}>{greeting()}, {data.user.name.split(' ')[0]}</h1>
+          <h1 className="dash-h1">{greeting()}, {data.user.name.split(' ')[0]}</h1>
           <div className="page-sub">{fmtLong(t)} · {pending} task{pending === 1 ? '' : 's'} still open today</div>
         </div>
         <div className="dash-progress-note">
@@ -380,11 +393,11 @@ function AuthCard({ view, setView, toast, onLoggedIn }) {
             <GoogleButton />
             <div className="or-divider">or</div>
             <form onSubmit={login}>
-              <div className="field"><label>Email address</label>
-                <input type="email" value={email} maxLength={254} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" required autoComplete="email" /></div>
-              <div className="field"><label>Password</label>
+              <div className="field"><label htmlFor="auth-email">Email address</label>
+                <input id="auth-email" type="email" value={email} maxLength={254} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" required autoComplete="email" /></div>
+              <div className="field"><label htmlFor="auth-password">Password</label>
                 <div className="pass-wrap">
-                  <input type={show ? 'text' : 'password'} value={password} maxLength={128} onChange={(e) => setPassword(e.target.value)} placeholder="Your ORDEXA password" required autoComplete="current-password" />
+                  <input id="auth-password" type={show ? 'text' : 'password'} value={password} maxLength={128} onChange={(e) => setPassword(e.target.value)} placeholder="Your ORDEXA password" required autoComplete="current-password" />
                   <button type="button" onClick={() => setShow(!show)}>{show ? 'Hide' : 'Show'}</button>
                 </div></div>
               <button className="btn-black" disabled={busy}>{busy ? 'Logging in…' : 'Log in'}</button>
