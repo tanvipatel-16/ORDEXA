@@ -6,6 +6,7 @@ const helmet = require('helmet');
 const cors = require('cors');
 const api = require('./routes/api');
 const { apiLimiter } = require('./middleware/rateLimits');
+const ogImage = require('./ogImage');
 
 const app = express();
 const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.RENDER);
@@ -72,6 +73,21 @@ app.use(express.json({ limit: '256kb' }));
 app.get('/api/health', (req, res) => res.json({ ok: true, app: 'ORDEXA' }));
 app.use('/api', apiLimiter, api);
 app.use('/api', (req, res) => res.status(404).json({ message: 'Not found.' }));
+
+// SEO: explicit robots/sitemap (overrides any platform default)
+app.get('/robots.txt', (req, res) => {
+  res.type('text/plain').send('User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: https://ordexa.creativeinfo.store/sitemap.xml\n');
+});
+app.get('/sitemap.xml', (req, res) => {
+  const urls = ['/', '/contact', '/privacy', '/terms']
+    .map((u) => `  <url><loc>https://ordexa.creativeinfo.store${u}</loc><changefreq>weekly</changefreq></url>`)
+    .join('\n');
+  res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
+});
+// 1200x630 social-share preview image.
+app.get('/og-image.jpg', (req, res) => {
+  res.type('image/jpeg').set('Cache-Control', 'public, max-age=86400').send(ogImage);
+});
 
 const dist = path.join(__dirname, '..', '..', 'client', 'dist');
 app.use(express.static(dist, {

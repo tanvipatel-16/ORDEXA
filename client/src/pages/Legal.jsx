@@ -22,11 +22,13 @@ function LegalShell({ title, intro, children }) {
           {children}
         </div>
         <p className="legal-cross">
-          <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms and Conditions</a>
+          <a href="/contact">Contact</a> · <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms and Conditions</a>
         </p>
       </main>
       <footer className="landing-foot">
-        ORDEXA is a personal organisation tool. It does not diagnose or treat any medical condition.
+        ORDEXA is a personal organisation tool. It does not diagnose or treat any medical condition.<br />
+        <a href="/contact">Contact</a> · <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms and Conditions</a> ·{' '}
+        <a href="mailto:ptanvi628@gmail.com">ptanvi628@gmail.com</a>
       </footer>
     </div>
   );
@@ -97,7 +99,7 @@ export function PrivacyPage() {
 
       <Section heading="Contact">
         <p>
-          Questions, bugs or feedback? Please open an issue on GitHub:{' '}
+          Questions, bugs or feedback? Email <a href="mailto:ptanvi628@gmail.com">ptanvi628@gmail.com</a>, or open an issue on GitHub:{' '}
           <a href={ISSUES_URL} target="_blank" rel="noreferrer">github.com/tanvipatel-16/ORDEXA/issues</a>.
           GitHub issues are public, so never post passwords or private notes there.
         </p>
@@ -154,9 +156,38 @@ export function TermsPage() {
 
       <Section heading="Contact">
         <p>
-          Questions about these terms? Please open an issue on GitHub:{' '}
+          Questions about these terms? Email <a href="mailto:ptanvi628@gmail.com">ptanvi628@gmail.com</a>, or open an issue on GitHub:{' '}
           <a href={ISSUES_URL} target="_blank" rel="noreferrer">github.com/tanvipatel-16/ORDEXA/issues</a>.
           GitHub issues are public, so never post passwords or private notes there.
+        </p>
+      </Section>
+    </LegalShell>
+  );
+}
+
+export function ContactPage() {
+  return (
+    <LegalShell
+      title="Contact"
+      intro="Questions, bugs or feedback about ORDEXA? We would love to hear from you."
+    >
+      <Section heading="Email">
+        <p>
+          Write to <a href="mailto:ptanvi628@gmail.com">ptanvi628@gmail.com</a> and we will reply
+          as soon as we can.
+        </p>
+      </Section>
+      <Section heading="GitHub">
+        <p>
+          For bugs and feature ideas you can also open an issue on GitHub:{' '}
+          <a href={ISSUES_URL} target="_blank" rel="noreferrer">github.com/tanvipatel-16/ORDEXA/issues</a>.
+          GitHub issues are public, so never post passwords or private notes there.
+        </p>
+      </Section>
+      <Section heading="Your data">
+        <p>
+          You can export or delete all of your ORDEXA data any time from Settings inside the app.
+          For anything else about your account, email us at the address above.
         </p>
       </Section>
     </LegalShell>

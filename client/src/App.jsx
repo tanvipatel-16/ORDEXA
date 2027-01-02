@@ -6,7 +6,7 @@ import { today, weekDays, greeting, fmtLong, parse, expressionFor } from './lib/
 import { TodayPage, WeeklyPage, MonthlyPage } from './pages/TaskPages';
 import { YearlyPage, NotesPage } from './pages/YearlyNotes';
 import { CalendarPage, CharactersPage, SettingsPage } from './pages/CalendarCharactersSettings';
-import { PrivacyPage, TermsPage } from './pages/Legal';
+import { PrivacyPage, TermsPage, ContactPage } from './pages/Legal';
 
 const NAV = [
   ['dashboard', 'Dashboard', '⌂'], ['today', 'Today', '✓'], ['weekly', 'Weekly', '▦'],
@@ -80,6 +80,7 @@ export default function App() {
   // Public pages — no login needed (Google OAuth branding links here).
   if (window.location.pathname === '/privacy') return <PrivacyPage />;
   if (window.location.pathname === '/terms') return <TermsPage />;
+  if (window.location.pathname === '/contact') return <ContactPage />;
 
   if (loading) return <div className="loading">Opening ORDEXA…</div>;
 
@@ -104,7 +105,8 @@ export default function App() {
         <footer className="landing-foot">
           ORDEXA is a personal organisation tool. It does not diagnose or treat any medical condition.<br />
           Your notes and lists are private to your account.<br />
-          <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms and Conditions</a> ·{' '}
+          <a href="/contact">Contact</a> · <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms and Conditions</a> ·{' '}
+          <a href="mailto:ptanvi628@gmail.com">ptanvi628@gmail.com</a> ·{' '}
           <a href="https://github.com/tanvipatel-16/ORDEXA" target="_blank" rel="noreferrer">GitHub</a>
         </footer>
         {authView && (
