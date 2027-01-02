@@ -124,7 +124,7 @@ export function useTaskActions(refresh, toast, character = 'Pebble') {
 
 export function TodayPage({ data, refresh, toast }) {
   const { toggle, remove, openAdd, openEdit, modalEl } = useTaskActions(refresh, toast, data.user.character);
-  const t = today();
+  const [t, setT] = useState(today()); // ‹ › browse past/future days
   const todays = data.tasks.filter((x) => x.dueDate === t);
   const pending = todays.filter((x) => !x.isDone);
   const done = todays.filter((x) => x.isDone);
@@ -133,10 +133,15 @@ export function TodayPage({ data, refresh, toast }) {
   return (
     <>
       <div className="page-head">
-        <div><h1>Today</h1><div className="page-sub">{fmtLong(t)}</div></div>
+        <div><h1>{t === today() ? 'Today' : fmtShort(t)}</h1><div className="page-sub">{fmtLong(t)}{t < today() ? ' · past day' : ''}</div></div>
         <div className="page-head-actions">
+          <span className="cal-nav">
+            <button className="icon-btn" onClick={() => setT(addDays(t, -1))} aria-label="Previous day">‹</button>
+            {t !== today() && <button className="btn-soft" onClick={() => setT(today())}>Today</button>}
+            <button className="icon-btn" onClick={() => setT(addDays(t, 1))} aria-label="Next day">›</button>
+          </span>
           <ShareButton title="Today's list" toast={toast}
-            text={() => listText(`Today · ${fmtLong(t)}`, todays.length ? todays.map(taskLine) : ['Nothing planned.'])} />
+            text={() => listText(`${t === today() ? 'Today' : fmtShort(t)} · ${fmtLong(t)}`, todays.length ? todays.map(taskLine) : ['Nothing planned.'])} />
           <button className="btn-black" onClick={() => openAdd(t)}>Add task</button>
         </div>
       </div>
@@ -150,7 +155,7 @@ export function TodayPage({ data, refresh, toast }) {
           {done.map((task) => <TaskRow key={task.id} task={task} onToggle={toggle} onEdit={openEdit} onDelete={remove} />)}
         </div>
         <div className="card progress-card">
-          <h3 className="card-title">Today's progress</h3>
+          <h3 className="card-title">{t === today() ? "Today's progress" : 'Day progress'}</h3>
           <ProgressBar pct={pct} />
           <div style={{ color: 'var(--muted)', fontSize: 13.5, marginTop: 9 }}>{done.length} of {todays.length} tasks done</div>
           <Character name={data.user.character} expression={expr} size={150} />
@@ -175,16 +180,22 @@ export function TodayPage({ data, refresh, toast }) {
 
 export function WeeklyPage({ data, refresh, toast }) {
   const { openAdd, openEdit, modalEl } = useTaskActions(refresh, toast, data.user.character);
-  const days = weekDays(today());
+  const [anchor, setAnchor] = useState(today()); // ‹ › browse past/future weeks
+  const days = weekDays(anchor);
   const t = today();
   return (
     <>
       <div className="page-head">
-        <div><h1>Weekly</h1><div className="page-sub">{fmtShort(days[0])} – {fmtShort(days[6])} {parse(days[6]).getFullYear()}</div></div>
+        <div><h1>Weekly</h1><div className="page-sub">{fmtShort(days[0])} – {fmtShort(days[6])} {parse(days[6]).getFullYear()}{days[6] < t ? ' · past week' : ''}</div></div>
         <div className="page-head-actions">
           <div className="legend">
             {['High', 'Medium', 'Low'].map((p) => <span key={p}><span className="priority-dot" style={{ background: PRIORITY_COLOR[p] }} />{p}</span>)}
           </div>
+          <span className="cal-nav">
+            <button className="icon-btn" onClick={() => setAnchor(addDays(anchor, -7))} aria-label="Previous week">‹</button>
+            {!days.includes(t) && <button className="btn-soft" onClick={() => setAnchor(t)}>This week</button>}
+            <button className="icon-btn" onClick={() => setAnchor(addDays(anchor, 7))} aria-label="Next week">›</button>
+          </span>
           <ShareButton title="Weekly list" toast={toast} text={() => listText(
             `Weekly · ${fmtShort(days[0])} – ${fmtShort(days[6])}`,
             days.flatMap((d) => {
@@ -255,10 +266,13 @@ export function MonthlyPage({ data, refresh, toast }) {
       <div className="page-head">
         <div>
           <h1>Monthly</h1>
-          <div className="page-sub">{monthLabel} · {doneCount} of {monthTasks.length} monthly tasks done</div>
+          <div className="page-sub">{monthLabel} · {doneCount} of {monthTasks.length} monthly tasks done{monthKey < today().slice(0, 7) ? ' · past month' : ''}</div>
         </div>
         <div className="cal-nav">
           <button className="icon-btn" onClick={() => move(-1)} aria-label="Previous month">‹</button>
+          {monthKey !== today().slice(0, 7) && (
+            <button className="btn-soft" onClick={() => setCursor({ y: now.getFullYear(), m: now.getMonth() })}>This month</button>
+          )}
           <button className="icon-btn" onClick={() => move(1)} aria-label="Next month">›</button>
           <ShareButton title="Monthly list" toast={toast} text={() => listText(
             `Monthly · ${monthLabel}`,

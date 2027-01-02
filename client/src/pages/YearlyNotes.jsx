@@ -11,6 +11,10 @@ export function YearlyPage({ data, refresh, toast }) {
   const [goalModal, setGoalModal] = useState(null);
   const [dateModal, setDateModal] = useState(null);
   const [confirmDel, setConfirmDel] = useState(null); // {path,id,label,title}
+  const [year, setYear] = useState(new Date().getFullYear()); // ‹ › browse past/future years
+  const itemYear = (label) => { const m = /(\d{4})/.exec(label || ''); return m ? Number(m[1]) : new Date().getFullYear(); };
+  const yearGoals = data.goals.filter((g) => itemYear(g.dueLabel) === year);
+  const yearDates = data.dates.filter((d) => itemYear(d.dateLabel) === year);
   const [deleting, setDeleting] = useState(false);
   async function bump(goal, delta) {
     const current = Math.max(0, Math.min(goal.target, goal.current + delta));
@@ -31,20 +35,25 @@ export function YearlyPage({ data, refresh, toast }) {
   return (
     <>
       <div className="page-head">
-        <div><h1>Yearly</h1><div className="page-sub">Goals and important dates for the year ahead</div></div>
+        <div><h1>Yearly · {year}</h1><div className="page-sub">Goals and important dates{year < new Date().getFullYear() ? ' · past year' : ' for the year ahead'}</div></div>
         <div className="page-head-actions">
+          <span className="cal-nav">
+            <button className="icon-btn" onClick={() => setYear(year - 1)} aria-label="Previous year">‹</button>
+            {year !== new Date().getFullYear() && <button className="btn-soft" onClick={() => setYear(new Date().getFullYear())}>This year</button>}
+            <button className="icon-btn" onClick={() => setYear(year + 1)} aria-label="Next year">›</button>
+          </span>
           <ShareButton title="Yearly list" toast={toast} text={() => listText('Yearly · goals and important dates', [
-            ...data.goals.map((g) => `◎ ${g.title} — ${g.current} of ${g.target} ${g.unit}${g.dueLabel ? ` (${g.dueLabel})` : ''}`),
-            ...data.dates.map((d) => `• ${d.title} — ${d.dateLabel}`),
+            ...yearGoals.map((g) => `◎ ${g.title} — ${g.current} of ${g.target} ${g.unit}${g.dueLabel ? ` (${g.dueLabel})` : ''}`),
+            ...yearDates.map((d) => `• ${d.title} — ${d.dateLabel}`),
           ].length ? [
-            ...data.goals.map((g) => `◎ ${g.title} — ${g.current} of ${g.target} ${g.unit}${g.dueLabel ? ` (${g.dueLabel})` : ''}`),
-            ...data.dates.map((d) => `• ${d.title} — ${d.dateLabel}`),
+            ...yearGoals.map((g) => `◎ ${g.title} — ${g.current} of ${g.target} ${g.unit}${g.dueLabel ? ` (${g.dueLabel})` : ''}`),
+            ...yearDates.map((d) => `• ${d.title} — ${d.dateLabel}`),
           ] : ['Nothing planned yet.'])} />
           <button className="btn-black" onClick={() => setGoalModal({})}>Add goal</button>
         </div>
       </div>
       <div className="goal-grid">
-        {data.goals.map((g) => {
+        {yearGoals.map((g) => {
           const pct = g.target ? Math.round((g.current / g.target) * 100) : 0;
           return (
             <div className="card goal-card" key={g.id}>
@@ -62,7 +71,7 @@ export function YearlyPage({ data, refresh, toast }) {
             </div>
           );
         })}
-        {data.goals.length === 0 && <div className="card empty">No goals yet. Add your first gentle goal for the year.</div>}
+        {yearGoals.length === 0 && <div className="card empty">No goals for {year}.</div>}
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
         <div className="section-label" style={{ margin: 0 }}>Important dates by quarter</div>
@@ -72,14 +81,14 @@ export function YearlyPage({ data, refresh, toast }) {
         {quarters.map(([q, range], i) => (
           <div className="card quarter-card" key={q}>
             <h3>{q}</h3><div className="q-range">{range}</div>
-            {data.dates.filter((d) => d.quarter === i + 1).map((d) => (
+            {yearDates.filter((d) => d.quarter === i + 1).map((d) => (
               <div className="date-item" key={d.id}>
                 <span className="priority-dot" style={{ background: PRIORITY_COLOR[d.priority] }} />
                 <div><b>{d.title}</b><span>{d.dateLabel}</span></div>
                 <button className="text-btn muted-btn" onClick={() => remove('dates', d.id, 'Date', d.title)}>Delete</button>
               </div>
             ))}
-            {data.dates.filter((d) => d.quarter === i + 1).length === 0 && <div className="empty" style={{ padding: '10px 0' }}>Nothing marked.</div>}
+            {yearDates.filter((d) => d.quarter === i + 1).length === 0 && <div className="empty" style={{ padding: '10px 0' }}>Nothing marked.</div>}
           </div>
         ))}
       </div>
